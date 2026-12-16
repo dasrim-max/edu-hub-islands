@@ -1,0 +1,177 @@
+// 섬 개척단 순수 로직 시험: node --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as R from "./rules.js";
+import * as P from "./problems.js";
+import { rowToTile, tileArg, tilesFromRows, tileToRow, viewFor } from "./logic.ts";
+
+const here = (f: string) => new URL(f, import.meta.url);
+
+test("화면 쪽 규칙·문제 파일과 서버 사본이 같다", () => {
+  for (const f of ["rules.js", "problems.js"]) {
+    assert.equal(readFileSync(here(`./${f}`), "utf8"), readFileSync(here(`../../../site/js/${f}`), "utf8"), `${f} 사본이 다릅니다: cp site/js/${f} supabase/functions/islands-student/${f}`);
+  }
+});
+
+test("문제: 수준마다 범위가 맞고 답은 0~99", () => {
+  const rnd = R.rng(11);
+  for (const level of [1, 2, 3, 4, 5]) {
+    for (let i = 0; i < 2000; i++) {
+      for (const op of ["add", "sub"]) {
+        const q = P.makeQuestion({ ops: [op], levels: [level] }, rnd);
+        const [a, , b] = q.t.split(" ");
+        const x = Number(a), y = Number(b);
+        assert.ok(q.a >= 0 && q.a <= 99, q.t);
+        if (level === 1) assert.ok(x <= 10 && y <= 10 && (op === "sub" || q.a <= 10), q.t);
+        if (level === 2) assert.ok(op === "add" ? q.a >= 11 && q.a <= 18 && x <= 9 && y <= 9 : x >= 11 && x <= 18 && y <= 9 && (x % 10) < y, q.t);
+        if (level === 3) assert.ok(op === "add" ? (y < 10 ? (x % 10) + y <= 9 : x % 10 === 0 && y % 10 === 0) : (y < 10 ? (x % 10) >= y : x % 10 === 0), q.t);
+        if (level === 4) assert.ok(x >= 10 && y >= 10 && (op === "add" ? (x % 10) + (y % 10) <= 9 : (x % 10) >= (y % 10)), q.t);
+        if (level === 5) assert.ok(x >= 10 && y >= 10 && (op === "add" ? (x % 10) + (y % 10) >= 10 : (x % 10) < (y % 10)), q.t);
+        assert.equal(op === "add" ? x + y : x - y, q.a, q.t);
+      }
+    }
+  }
+});
+
+test("문제: 꾸러미 검사·채점", () => {
+  assert.equal(P.normPack({ ops: [], levels: [1] }), null);
+  assert.equal(P.normPack({ ops: ["mul"], levels: [1] }), null);
+  assert.deepEqual(P.normPack({ ops: ["sub", "add", "add"], levels: [3, "1", 9] }), { ops: ["sub", "add"], levels: [1, 3] });
+  assert.equal(P.isRight({ t: "7 + 8", a: 15 }, "15"), true);
+  assert.equal(P.isRight({ t: "7 + 8", a: 15 }, " 15 "), true);
+  assert.equal(P.isRight({ t: "7 + 8", a: 15 }, "14"), false);
+  assert.equal(P.isRight({ t: "7 + 8", a: 15 }, "1e1"), false);
+  assert.equal(P.isRight({ t: "7 + 8", a: 15 }, ""), false);
+});
+
+test("판: 같은 씨앗이면 같은 판, 팀 수만큼 모항, 모항 둘레는 바다, 섬끼리 붙지 않음", () => {
+  for (const [teams, solo] of [[2, false], [4, false], [8, false], [6, true], [25, true], [36, true]] as const) {
+    const m = R.generateMap({ teams, solo, seed: 42 });
+    assert.deepEqual(m, R.generateMap({ teams, solo, seed: 42 }));
+    const g = R.grid(m.R);
+    assert.equal(m.k.length, g.cells.length);
+    assert.equal(m.homes.length, teams);
+    assert.equal(new Set(m.homes).size, teams);
+    for (const x of m.homes) {
+      assert.equal(m.k[x], R.HOME);
+      for (const y of g.nb[x]) assert.ok(m.k[y] === R.SEA || m.k[y] === R.HOME, "모항 둘레는 바다");
+    }
+    m.islands.forEach((isl: { tiles: number[]; size: number }, id: number) => {
+      assert.equal(isl.tiles.length, isl.size);
+      for (const t of isl.tiles) {
+        assert.equal(m.i[t], id);
+        for (const y of g.nb[t]) assert.ok(m.i[y] === -1 || m.i[y] === id, "다른 섬과 맞닿지 않음");
+      }
+    });
+    assert.ok(JSON.stringify(m).length < 60000, "DB 크기 제한 안");
+  }
+});
+
+/** 시험용 작은 판: 모항 0번 팀, 바다, 작은 섬, 넓은 섬 */
+function setup() {
+  const map = R.generateMap({ teams: 2, seed: 5 });
+  const st = map.k.map(() => R.emptyTile());
+  return { map, st, g: R.grid(map.R) };
+}
+
+test("규칙: 처음에는 모항 둘레 2칸이 보이고, 맞닿은 바다에 항로를 그을 수 있다", () => {
+  const { map, st, g } = setup();
+  const home = map.homes[0];
+  const v = R.teamView(map, st, 0);
+  for (let i = 0; i < g.cells.length; i++) if (g.dist(i, home) <= 2) assert.equal(v.known[i], 1);
+  const sea = g.nb[home].find((y: number) => map.k[y] === R.SEA)!;
+  const act = R.actionFor(map, st, 0, sea, 0);
+  assert.equal(act.kind, "route");
+  assert.equal(act.cost, 1);
+  const out = R.hit(map, st[sea], 0, act, sea, 0);
+  assert.equal(out.done, true);
+  assert.deepEqual(out.tile.rt, [0]);
+  assert.equal(R.actionFor(map, [...st.slice(0, sea), out.tile, ...st.slice(sea + 1)], 0, sea, 0).kind, "none");
+  assert.equal(R.actionFor(map, st, 0, home, 0).kind, "none");
+  assert.equal(R.actionFor(map, st, 1, home, 0).kind, "none", "남의 모항은 빼앗을 수 없음");
+});
+
+test("규칙: 안개 걷기는 보이는 곳과 맞닿은 칸만, 정답 2개", () => {
+  const { map, st, g } = setup();
+  const v = R.teamView(map, st, 0);
+  const edge = [...Array(g.cells.length).keys()].find((i) => !v.known[i] && g.nb[i].some((y: number) => v.known[y]))!;
+  const far = [...Array(g.cells.length).keys()].find((i) => !v.known[i] && !g.nb[i].some((y: number) => v.known[y]));
+  const a = R.actionFor(map, st, 0, edge, 0);
+  assert.equal(a.kind, "fog");
+  if (far !== undefined) assert.equal(R.actionFor(map, st, 0, far, 0).kind, "none");
+  const one = R.hit(map, st[edge], 0, a, edge, 0);
+  assert.equal(one.done, false);
+  assert.equal(one.tile.p[0], 1);
+  const two = R.hit(map, one.tile, 0, a, edge, 0);
+  assert.equal(two.done, true);
+  assert.deepEqual(two.tile.sn, [0]);
+  st[edge] = two.tile;
+  const v2 = R.teamView(map, st, 0);
+  for (const y of g.nb[edge]) assert.equal(v2.known[y], 1, "걷은 칸의 둘레가 보임");
+});
+
+test("규칙: 깃발·불빛·빼앗기·보호, 점수와 섬 주인", () => {
+  const { map, st, g } = setup();
+  // 넓은 섬 하나를 골라 그 섬 바닷가 칸 옆 바다를 두 팀 모두 항로로 둔다
+  const big = map.islands.find((x: { size: number }) => x.size >= 2) ?? map.islands[0];
+  const t0 = big.tiles.find((t: number) => map.h[t] === 1) ?? big.tiles[0];
+  const sea = g.nb[t0].find((y: number) => map.k[y] === R.SEA || map.k[y] === R.VORTEX)!;
+  st[sea] = { ...R.emptyTile(), rt: [0, 1], sn: [0, 1] };
+  const cost = R.baseCost(map, t0);
+  assert.equal(cost, big.size === 1 ? 3 : 4);
+  let act = R.actionFor(map, st, 0, t0, 0);
+  assert.equal(act.kind, "flag");
+  let tile = st[t0];
+  for (let i = 0; i < cost; i++) tile = R.hit(map, tile, 0, act, t0, 1000).tile;
+  assert.equal(tile.o, 0);
+  assert.equal(tile.l, cost);
+  st[t0] = tile;
+  // 우리 칸: 불빛 올리기
+  act = R.actionFor(map, st, 0, t0, 1000);
+  assert.equal(act.kind, "light");
+  st[t0] = R.hit(map, st[t0], 0, act, t0, 1000).tile;
+  assert.equal(st[t0].l, cost + 1);
+  // 다른 팀: 보호 중에는 못 하고, 끝나면 불빛만큼
+  assert.equal(R.actionFor(map, st, 1, t0, 1000).kind, "none");
+  const later = 1000 + R.GUARD_MS + 1;
+  act = R.actionFor(map, st, 1, t0, later);
+  assert.equal(act.kind, "capture");
+  assert.equal(act.cost, cost + 1);
+  tile = st[t0];
+  for (let i = 0; i < cost + 1; i++) tile = R.hit(map, tile, 1, act, t0, later).tile;
+  assert.equal(tile.o, 1);
+  assert.equal(tile.l, cost, "빼앗은 칸의 불빛은 처음 값");
+  assert.deepEqual(tile.p, {}, "모은 정답은 처음부터");
+  st[t0] = tile;
+  // 점수: 칸 높이 합, 섬을 모두 가지면 2배
+  const sc = R.scores(map, st, 2);
+  assert.equal(sc[1].score, big.size >= 2 ? map.h[t0] : map.h[t0] * 1);
+  big.tiles.forEach((t: number) => { st[t] = { ...R.emptyTile(), o: 1, l: 3 }; });
+  const full = R.scores(map, st, 2)[1];
+  const sum = big.tiles.reduce((s: number, t: number) => s + map.h[t], 0);
+  assert.equal(full.score, big.size >= 2 ? sum * 2 : sum);
+  assert.equal(full.owners, big.size >= 2 ? 1 : 0);
+});
+
+test("규칙: 순위는 점수 → 맞힌 수 → 팀 번호", () => {
+  const list = [{ team: 0, score: 3 }, { team: 1, score: 5 }, { team: 2, score: 3 }];
+  assert.deepEqual(R.ranking(list, [4, 0, 9]).map((x: { team: number }) => x.team), [1, 2, 0]);
+});
+
+test("DB 줄 ↔ 칸 상태, 학생에게는 우리 팀 것만", () => {
+  const row = { idx: 3, o: 1, l: 5, g: "2026-12-17T00:00:30.000Z", p: { "0": 2, "1": 3 }, rt: [0], sn: [1], ver: 2 };
+  const t = rowToTile(row);
+  assert.equal(t.g, Date.parse("2026-12-17T00:00:30.000Z"));
+  assert.deepEqual(tileToRow(t), { o: 1, l: 5, g: "2026-12-17T00:00:30.000Z", p: { "0": 2, "1": 3 }, rt: [0], sn: [1] });
+  const st = tilesFromRows([row], 5);
+  assert.equal(st.length, 5);
+  assert.equal(st[0].o, -1);
+  const now = Date.parse("2026-12-17T00:00:10.000Z");
+  assert.deepEqual(viewFor(st, 0, now)[3], [1, 5, 2, 1, 0, 20]);
+  assert.deepEqual(viewFor(st, 1, now)[3], [1, 5, 3, 0, 1, 20]);
+  assert.equal(tileArg(3, 5), 3);
+  assert.equal(tileArg(5, 5), null);
+  assert.equal(tileArg("3", 5), null);
+  assert.equal(tileArg(-1, 5), null);
+});

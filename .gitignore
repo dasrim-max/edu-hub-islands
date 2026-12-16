@@ -1,0 +1,4 @@
+supabase/functions/_shared/
+.portal/
+_portal/
+node_modules/

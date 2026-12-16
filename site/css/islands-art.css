@@ -1,0 +1,58 @@
+/* ==========================================================================
+   섬 개척단 — 판 그림 전용(islands-art.css)
+   바다·섬·안개·팀 깃발 색은 화면 틀이 아니라 놀이판 그림(내용)이라 이 파일에만 둔다(모아보드 꾸미기 색과 같은 예외,
+   운영 교사가 고른 "2. 밝은 만화 바다" 시안). 판을 둘러싼 화면 틀(글자·단추·패널)은 islands.css 에서 --as-* 변수만 쓴다.
+   ========================================================================== */
+.isl-art {
+  --isl-deep: #0c4d6c;
+  --isl-sea: #2bb5d4; --isl-sea-a: #1b87a4; --isl-sea-b: #146d87; --isl-route: #86def0;
+  --isl-fog: #e3edf4; --isl-fog-a: #c8d6e2; --isl-fog-b: #b7c7d6;
+  --isl-sand: #f6dca4; --isl-grass: #79cc56; --isl-hill: #5fb948; --isl-rock: #b5aa93;
+  --isl-cliff-a: #b98c54; --isl-cliff-b: #987042;
+  --isl-line: #ffffff; --isl-pick: #ffd23f; --isl-ink: #16324f;
+  background: var(--isl-deep);
+}
+/* 팀 색은 지도 밖(순위표·모둠 칸의 점)에서도 같게 */
+.isl-body, .isl-art {
+  --isl-t0: #2f6cf6; --isl-t1: #ff7a1a; --isl-t2: #a259f0; --isl-t3: #e5483d;
+  --isl-t4: #e8459b; --isl-t5: #f2b705; --isl-t6: #8a5a2b; --isl-t7: #16324f;
+}
+
+.isl-board { display: block; width: 100%; height: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.isl-board .isl-cell { cursor: pointer; }
+.isl-board .isl-cell:focus { outline: none; }
+.isl-board .isl-cell:focus-visible .isl-top { stroke: var(--isl-pick); stroke-width: 5; }
+
+/* 칸 윗면·옆면 */
+.isl-top--sea { fill: var(--isl-sea); }
+.isl-top--route { fill: var(--isl-route); }
+.isl-top--fog { fill: var(--isl-fog); }
+.isl-top--land { fill: var(--isl-sand); }
+.isl-side-a--sea { fill: var(--isl-sea-a); } .isl-side-b--sea { fill: var(--isl-sea-b); }
+.isl-side-a--fog { fill: var(--isl-fog-a); } .isl-side-b--fog { fill: var(--isl-fog-b); }
+.isl-side-a--land { fill: var(--isl-cliff-a); } .isl-side-b--land { fill: var(--isl-cliff-b); }
+.isl-inner--1 { fill: var(--isl-grass); } .isl-inner--2 { fill: var(--isl-hill); } .isl-inner--3 { fill: var(--isl-rock); }
+.isl-top { stroke: none; }
+.isl-top.is-owned { stroke: currentColor; stroke-width: 4; }
+
+/* 팀 색: 깃발 천(currentColor)과 칸 테두리 */
+.isl-t0 { color: var(--isl-t0); } .isl-t1 { color: var(--isl-t1); } .isl-t2 { color: var(--isl-t2); } .isl-t3 { color: var(--isl-t3); }
+.isl-t4 { color: var(--isl-t4); } .isl-t5 { color: var(--isl-t5); } .isl-t6 { color: var(--isl-t6); } .isl-t7 { color: var(--isl-t7); }
+.isl-dot { fill: currentColor; stroke: var(--isl-line); stroke-width: 2; }
+
+/* 도전할 수 있는 칸(점선)·고른 칸 */
+.isl-reach { fill: none; stroke: var(--isl-line); stroke-width: 2.5; stroke-dasharray: 6 5; pointer-events: none; }
+.isl-picked { fill: none; stroke: var(--isl-pick); stroke-width: 5; pointer-events: none; }
+.isl-guard { opacity: .9; }
+
+/* 칸 위 글자(풍선·이름표) */
+.isl-bubble rect, .isl-bubble polygon { fill: var(--isl-ink); }
+.isl-bubble text, .isl-tag text { fill: #ffffff; font-weight: 800; font-family: var(--as-ff, var(--ss-font-body, sans-serif)); }
+.isl-tag rect { fill: currentColor; stroke: #ffffff; stroke-width: 2; }
+.isl-prog circle { fill: var(--isl-ink); stroke: var(--isl-line); stroke-width: 2; }
+.isl-prog text { fill: #ffffff; font-weight: 800; font-family: var(--as-ff, var(--ss-font-body, sans-serif)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .isl-picked { animation: isl-pulse 1.2s ease-in-out infinite; }
+  @keyframes isl-pulse { 50% { stroke-width: 7; } }
+}

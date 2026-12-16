@@ -1,0 +1,49 @@
+// 섬 개척단 화면 공통 도구. 교사·학생이 입력한 글은 모두 textContent 로만 넣어요(h()의 text·자식 글자).
+import { h } from "/shared/ui.js";
+export { h };
+
+export const SLUG = "islands";
+export const APP_NAME = "섬 개척단";
+export const VERSION = "1.0";   // 선생님이 정할 때만 올려요. initApp({ appVersion }) 로 넘겨 쌤허브 앱 이름표에 보여요
+export const FN = "islands-student";
+
+/** append/replaceChildren 은 null·false 를 글자로 넣으므로, 빈 값을 걸러서 넣어요 */
+const only = (a) => a.flat().filter((x) => x != null && x !== false && x !== "");
+export const put = (el, ...kids) => el.append(...only(kids));
+export const fill = (el, ...kids) => el.replaceChildren(...only(kids));
+
+/** 경기 방식 */
+export const MODES = [
+  { id: "solo", label: "개인 경기", hint: "한 명이 한 기기로, 저마다 모항 하나에서 시작해요. 순위에 학생 이름표가 보여요." },
+  { id: "random", label: "랜덤 모둠경기", hint: "모둠 수만 정하면 들어온 학생을 모둠에 고르게 나눠요. 모둠 점수만 보여요." },
+  { id: "pick", label: "모둠경기 (선생님이 모둠 정하기)", hint: "학생 명단에서 모둠을 직접 짜요. 정하지 않은 학생은 사람이 적은 모둠으로 가요. 모둠 점수만 보여요." },
+];
+export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
+export const MINUTES = [3, 5, 10, 15, 20];
+export const groupName = (t) => `${t + 1}모둠`;
+
+/** 누른 칸에 따라 정답이 하는 일(학생 화면 문구) */
+export const ACT_TEXT = {
+  fog: { title: "안개 걷기", tip: "다 걷으면 그 둘레가 보여요" },
+  route: { title: "항로 긋기", tip: "우리 배가 지나갈 뱃길이에요. 항로는 빼앗기지 않아요" },
+  flag: { title: "깃발 꽂기", tip: "다 모으면 우리 땅이 돼요" },
+  capture: { title: "빼앗기", tip: "불빛만큼 정답을 모으면 우리 땅이 돼요" },
+  light: { title: "불빛 올리기", tip: "불빛이 높을수록 빼앗기 어려워요" },
+};
+
+export const when = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+/** 남은 시간 "4:05" */
+export const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+/** 오류 문구 한 곳 */
+export function friendly(err) {
+  const m = String(err?.message || "");
+  if (err?.code === "42501" || /row-level security|permission denied|권한/i.test(m)) return "권한이 없어요. 로그인 상태와 선생님 인증을 확인해 주세요.";
+  if (err?.code === "23505") return "이미 열린 경기가 있어요. 그 경기를 끝낸 뒤 새로 만들어 주세요.";
+  if (err?.code === "23514" || err?.code === "P0001") return m || "지금은 할 수 없어요.";
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return "인터넷 연결이 불안정해요. 연결을 확인하고 다시 해 주세요.";
+  return "저장하지 못했어요. 잠시 뒤에 다시 해 주세요.";
+}

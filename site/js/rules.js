@@ -1,0 +1,236 @@
+// 섬 개척단 판 규칙(순수 함수: 화면·서버가 함께 씀). 서버 쪽 사본: supabase/functions/islands-student/rules.js
+// 판은 육각 칸으로 된 바다(중심에서 반지름 R 안). 칸 번호(idx)는 grid(R).cells 의 순서.
+//
+// 정답 하나가 하는 일(학생이 누른 칸에 따라):
+//   안개 걷기(fog)   아직 모르는 칸(보이는 곳과 맞닿음)  정답 2개 → 그 칸과 둘레가 보임
+//   항로 긋기(route) 바다 칸(우리 땅·항로와 맞닿음)      정답 1개(소용돌이 4개) → 우리 항로. 항로는 빼앗기지 않음
+//   깃발(flag)       빈 섬 칸(우리 땅·항로와 맞닿음)     작은 섬 3 · 바닷가 4 · 언덕 8 · 산꼭대기 12 → 우리 칸
+//   빼앗기(capture)  다른 팀 칸(우리 땅·항로와 맞닿음)   그 칸의 불빛만큼 → 우리 칸(불빛은 처음 값, 잠깐 보호)
+//   불빛(light)      우리 칸                              불빛 +1 (최대 = 처음 값 × 3)
+// 점수: 우리 칸 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 2칸 이상 섬을 모두 가지면 그 섬 점수 2배(섬 주인).
+// 모항은 빼앗을 수 없다. 틀려도 아무것도 줄지 않는다.
+
+export const SEA = 0, LAND = 1, VORTEX = 2, HOME = 3;
+export const FOG_COST = 2, ROUTE_COST = 1, VORTEX_COST = 4;
+export const GUARD_MS = 30_000;          // 새로 얻은 칸은 30초 동안 빼앗기지 않음
+export const LIGHT_TIMES = 3;            // 최대 불빛 = 처음 값 × 3
+export const HOME_VIEW = 2;              // 모항 둘레 처음부터 보이는 거리
+export const MAX_TEAMS = 36;
+
+const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+
+/** 반지름 R 육각 판의 칸 목록·이웃 */
+export function grid(R) {
+  const cells = [], at = new Map();
+  for (let r = -R; r <= R; r++) {
+    for (let q = Math.max(-R, -r - R); q <= Math.min(R, -r + R); q++) { at.set(q + "," + r, cells.length); cells.push({ q, r }); }
+  }
+  const nb = cells.map(({ q, r }) => DIRS.map(([dq, dr]) => at.get((q + dq) + "," + (r + dr))).filter((i) => i !== undefined));
+  const dist = (a, b) => { const A = cells[a], B = cells[b]; return (Math.abs(A.q - B.q) + Math.abs(A.r - B.r) + Math.abs(A.q + A.r - B.q - B.r)) / 2; };
+  const ring0 = (i) => (Math.abs(cells[i].q) + Math.abs(cells[i].r) + Math.abs(cells[i].q + cells[i].r)) / 2;
+  return { R, cells, at, nb, dist, ring0 };
+}
+
+/** 팀 수에 맞는 판 크기 */
+export function radiusFor(teams, solo) {
+  const need = teams * (solo ? 8 : 12) + 19;
+  let R = 4;
+  while (3 * R * (R + 1) + 1 < need && R < 10) R++;
+  return R;
+}
+
+/** 같은 씨앗이면 늘 같은 수(mulberry32) */
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const NAMES = ["고래섬", "진주섬", "산호섬", "별섬", "달섬", "소라섬", "바람섬", "구름섬", "해님섬", "무지개섬", "거북섬", "갈매기섬",
+  "조개섬", "돌고래섬", "해초섬", "파도섬", "모래섬", "보물섬", "등불섬", "솔방울섬", "꽃게섬", "물개섬", "은하섬", "노을섬",
+  "새벽섬", "안개섬", "바위섬", "동백섬", "수박섬", "감귤섬", "오리섬", "펭귄섬", "해마섬", "불가사리섬", "문어섬", "참새섬"];
+
+/**
+ * 새 판 만들기. teams = 팀(모항) 수. 돌려주는 값은 DB(islands_matches.map)에 그대로 저장한다.
+ * { v:1, R, seed, k:[칸 종류], h:[높이 0~3], i:[섬 번호 또는 -1], islands:[{ name, size, tiles }], homes:[칸 번호] }
+ */
+export function generateMap({ teams, solo = false, seed = 1 }) {
+  teams = Math.max(1, Math.min(MAX_TEAMS, teams | 0));
+  const R = radiusFor(teams, solo), g = grid(R), n = g.cells.length, rnd = rng(seed);
+  const k = new Array(n).fill(SEA), h = new Array(n).fill(0), isl = new Array(n).fill(-1);
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // 1) 모항: 가장자리 한 칸 안쪽에서 시작해, 이미 고른 모항과 가장 먼 칸을 차례로(고르게 퍼지게)
+  const homes = [];
+  const cand = [...Array(n).keys()].filter((i) => g.ring0(i) <= R - 1 && g.ring0(i) >= Math.min(2, R - 1));
+  const outer = cand.filter((i) => g.ring0(i) === R - 1);
+  homes.push(outer[Math.floor(rnd() * outer.length)]);
+  while (homes.length < teams) {
+    let best = -1, bestD = -1;
+    for (const i of shuffle(cand.slice())) {
+      if (homes.includes(i)) continue;
+      const d = Math.min(...homes.map((x) => g.dist(i, x))) * 10 + g.ring0(i);   // 멀수록, 같으면 바깥쪽
+      if (d > bestD) { bestD = d; best = i; }
+    }
+    if (best < 0) break;
+    homes.push(best);
+  }
+  const harbor = new Set();   // 모항 바로 둘레는 늘 바다(항로가 나갈 길)
+  homes.forEach((x) => { k[x] = HOME; g.nb[x].forEach((y) => harbor.add(y)); });
+
+  // 섬 칸 둘레는 한 칸 바다를 두어 섬끼리 붙지 않게
+  const free = (i, id) => k[i] === SEA && !harbor.has(i) && g.nb[i].every((y) => k[y] !== HOME && (isl[y] === -1 || isl[y] === id));
+  const islands = [];
+  const names = shuffle(NAMES.slice());
+  function grow(start, size) {
+    const id = islands.length, tiles = [start];
+    k[start] = LAND; isl[start] = id;
+    while (tiles.length < size) {
+      const edge = shuffle(tiles.flatMap((t) => g.nb[t]).filter((y) => free(y, id)));
+      if (!edge.length) break;
+      k[edge[0]] = LAND; isl[edge[0]] = id; tiles.push(edge[0]);
+    }
+    // 높이: 1칸 = 낮음, 2~3칸 = 이웃이 가장 많은 칸이 언덕, 4칸 이상 = 가운데 산꼭대기와 그 둘레 언덕
+    const inner = (t) => g.nb[t].filter((y) => isl[y] === id).length;
+    tiles.forEach((t) => { h[t] = 1; });
+    if (tiles.length >= 2) {
+      const top = tiles.slice().sort((a, b) => inner(b) - inner(a))[0];
+      if (tiles.length >= 4) { h[top] = 3; g.nb[top].forEach((y) => { if (isl[y] === id) h[y] = 2; }); }
+      else h[top] = 2;
+    }
+    islands.push({ name: names[id] || `섬 ${id + 1}`, size: tiles.length, tiles });
+  }
+
+  // 2) 모항마다 가까운 작은 섬 하나(거리 2~3)는 꼭: 처음 깃발을 금방 꽂게
+  for (const x of homes) {
+    const near = shuffle([...Array(n).keys()].filter((i) => { const d = g.dist(i, x); return d >= 2 && d <= 3 && free(i, -2); }));
+    if (near.length) grow(near[0], 1);
+  }
+  // 3) 나머지 섬: 땅이 판의 약 28%가 될 때까지(작은 섬 50% · 중간 섬 30% · 넓은 섬 20%)
+  const landGoal = Math.round(n * 0.28);
+  for (let tries = 0; tries < n * 4 && k.filter((x) => x === LAND).length < landGoal; tries++) {
+    const i = Math.floor(rnd() * n);
+    if (!free(i, -2)) continue;
+    const roll = rnd();
+    grow(i, roll < 0.5 ? 1 : roll < 0.8 ? 2 + Math.floor(rnd() * 2) : 5 + Math.floor(rnd() * 3));
+  }
+  // 4) 소용돌이: 모항에서 3칸 이상 떨어진 바다 약 6%
+  for (let i = 0; i < n; i++) {
+    if (k[i] === SEA && !harbor.has(i) && homes.every((x) => g.dist(i, x) >= 3) && rnd() < 0.06) k[i] = VORTEX;
+  }
+  return { v: 1, R, seed, k, h, i: isl, islands, homes };
+}
+
+// ── 칸 상태 ──
+// 칸마다: { o: 주인 팀(-1 없음), l: 불빛, g: 보호 끝(ms), p: { 팀: 모은 정답 }, rt: [항로 팀], sn: [안개 걷은 팀] }
+export const emptyTile = () => ({ o: -1, l: 0, g: 0, p: {}, rt: [], sn: [] });
+
+/** 섬 칸의 처음 값(깃발에 드는 정답 = 빼앗긴 뒤 처음 불빛) */
+export function baseCost(map, idx) {
+  const hh = map.h[idx];
+  if (hh >= 3) return 12;
+  if (hh === 2) return 8;
+  return map.islands[map.i[idx]]?.size === 1 ? 3 : 4;
+}
+export const lightCap = (map, idx) => baseCost(map, idx) * LIGHT_TIMES;
+
+/** 팀이 보는 판: known(보이는 칸), reach(맞닿아 도전할 수 있는 칸) */
+export function teamView(map, st, team) {
+  const g = grid(map.R), n = g.cells.length;
+  const known = new Uint8Array(n), base = new Uint8Array(n), reach = new Uint8Array(n);
+  const home = map.homes[team];
+  for (let i = 0; i < n; i++) {
+    const t = st[i];
+    const mine = i === home || t.o === team || t.rt.includes(team);
+    if (mine) base[i] = 1;
+    if (mine || t.sn.includes(team)) { known[i] = 1; g.nb[i].forEach((y) => { known[y] = 1; }); }
+    if (home !== undefined && g.dist(i, home) <= HOME_VIEW) known[i] = 1;
+  }
+  for (let i = 0; i < n; i++) if (base[i]) g.nb[i].forEach((y) => { reach[y] = 1; });
+  return { known, reach, base, g };
+}
+
+/**
+ * 팀이 이 칸을 누르면 할 수 있는 일. view 는 teamView 결과(여러 번 부를 때 한 번만 만들려고).
+ * → { kind: "fog"|"route"|"flag"|"capture"|"light", cost, have } 또는 { kind: "none", why }
+ */
+export function actionFor(map, st, team, idx, now, view = teamView(map, st, team)) {
+  const t = st[idx], kind = map.k[idx];
+  if (t === undefined || kind === undefined) return { kind: "none", why: "판 밖이에요." };
+  const have = t.p[team] || 0;
+  if (!view.known[idx]) {
+    return view.g.nb[idx].some((y) => view.known[y]) ? { kind: "fog", cost: FOG_COST, have } : { kind: "none", why: "너무 멀어요. 가까운 안개부터 걷어요." };
+  }
+  if (kind === HOME) return { kind: "none", why: map.homes[team] === idx ? "우리 모항이에요." : "모항은 빼앗을 수 없어요." };
+  if (kind === SEA || kind === VORTEX) {
+    if (t.rt.includes(team)) return { kind: "none", why: "이미 우리 항로예요." };
+    if (!view.reach[idx]) return { kind: "none", why: "우리 항로나 섬과 맞닿은 칸만 갈 수 있어요." };
+    return { kind: "route", cost: kind === VORTEX ? VORTEX_COST : ROUTE_COST, have };
+  }
+  // 섬 칸
+  if (t.o === team) {
+    const cap = lightCap(map, idx);
+    return t.l >= cap ? { kind: "none", why: "불빛이 가득해요." } : { kind: "light", cost: cap, have: t.l };
+  }
+  if (!view.reach[idx]) return { kind: "none", why: "우리 항로나 섬과 맞닿은 칸만 갈 수 있어요." };
+  if (t.o < 0) return { kind: "flag", cost: baseCost(map, idx), have };
+  if (t.g > now) return { kind: "none", why: `지금은 보호 중이에요(${Math.ceil((t.g - now) / 1000)}초).`, guard: true };
+  return { kind: "capture", cost: Math.max(1, t.l), have };
+}
+
+/**
+ * 정답 하나를 칸에 더한다(칸 상태 하나만 바꿈 → 서버가 칸 한 줄만 고침).
+ * → { tile: 새 칸 상태, done: 다 채웠는지, gained: 칸을 새로 얻었는지 }
+ */
+export function hit(map, tile, team, act, idx, now) {
+  const t = { o: tile.o, l: tile.l, g: tile.g, p: { ...tile.p }, rt: tile.rt.slice(), sn: tile.sn.slice() };
+  if (act.kind === "light") {
+    t.l = Math.min(lightCap(map, idx), t.l + 1);
+    return { tile: t, done: t.l >= lightCap(map, idx), gained: false };
+  }
+  const have = (t.p[team] || 0) + 1;
+  if (have < act.cost) { t.p[team] = have; return { tile: t, done: false, gained: false }; }
+  delete t.p[team];
+  if (act.kind === "fog") { if (!t.sn.includes(team)) t.sn.push(team); return { tile: t, done: true, gained: false }; }
+  if (act.kind === "route") { if (!t.rt.includes(team)) t.rt.push(team); return { tile: t, done: true, gained: false }; }
+  // 깃발·빼앗기: 우리 칸이 되고, 모두의 모은 정답은 처음부터
+  t.o = team; t.l = baseCost(map, idx); t.g = now + GUARD_MS; t.p = {};
+  return { tile: t, done: true, gained: true };
+}
+
+/** 팀 점수: [{ team, score, tiles, owners: 섬 주인이 된 섬 수 }] (팀 번호 순서) */
+export function scores(map, st, teams) {
+  const out = Array.from({ length: teams }, (_, team) => ({ team, score: 0, tiles: 0, owners: 0 }));
+  st.forEach((t, i) => { if (t.o >= 0 && t.o < teams && map.k[i] === LAND) { out[t.o].score += map.h[i]; out[t.o].tiles += 1; } });
+  map.islands.forEach((isl) => {
+    if (isl.size < 2) return;
+    const o = st[isl.tiles[0]]?.o;
+    if (o >= 0 && o < teams && isl.tiles.every((x) => st[x]?.o === o)) {
+      out[o].score += isl.tiles.reduce((s, x) => s + map.h[x], 0);
+      out[o].owners += 1;
+    }
+  });
+  return out;
+}
+
+/** 순위: 점수 → 맞힌 정답 수 → 팀 번호. correct[team] = 그 팀이 맞힌 수 */
+export function ranking(list, correct = []) {
+  return list.slice().sort((a, b) => b.score - a.score || (correct[b.team] || 0) - (correct[a.team] || 0) || a.team - b.team);
+}
+
+/** 칸 이름: "고래섬 언덕", "바다", "안개" 등(학생 화면 문구) */
+export function tileName(map, idx) {
+  const kind = map.k[idx];
+  if (kind === HOME) return "모항";
+  if (kind === VORTEX) return "소용돌이";
+  if (kind === SEA) return "바다";
+  const isl = map.islands[map.i[idx]];
+  if (!isl) return "섬";
+  if (isl.size === 1) return isl.name;
+  return `${isl.name} ${map.h[idx] >= 3 ? "산꼭대기" : map.h[idx] === 2 ? "언덕" : "바닷가"}`;
+}

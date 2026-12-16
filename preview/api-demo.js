@@ -1,0 +1,177 @@
+// 가짜 서버(브라우저 저장소 localStorage): 교사 api-teacher.js·학생 api-student.js 와 같은 모양. 배포하지 않아요(site/ 밖).
+// 같은 브라우저에서 교사 화면 탭과 학생 화면 탭이 같은 데이터를 봐요. 규칙·문제는 실제와 같은 site/js/rules.js·problems.js 를 써요.
+// 서버 함수(supabase/functions/islands-student/index.ts)와 DB 함수(islands_start·islands_join)가 하는 일을 흉내 내요.
+import { actionFor, emptyTile, hit, ranking, scores, teamView } from "../site/js/rules.js";
+import { isRight, makeQuestion, normPack } from "../site/js/problems.js";
+
+const KEY = "isl-demo-v1";
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+const NICK = ["파란고래", "노란여우", "초록거북", "빨간참새", "보라나비", "하늘토끼", "주황펭귄", "분홍돌고래", "은빛물개", "금빛해마", "하얀갈매기", "까만문어"];
+export const STUDENTS = NICK.map((nickname, i) => ({ id: `stu-${i + 1}`, grade: 2, class_no: 3, number: i + 1, nickname }));
+const stuOf = (id) => STUDENTS.find((s) => s.id === id) || null;
+export const nameOf = (s) => (s ? `${s.number}번 · ${s.nickname}` : "이름 없음");
+
+const seed = () => ({ matches: [], players: [], teams: [], tiles: [] });
+let db = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } })();
+const sync = () => { try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch { /* 첫 사용 */ } };
+const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+export const reset = () => { localStorage.removeItem(KEY); db = seed(); save(); };
+const delay = () => new Promise((r) => setTimeout(r, 40));
+const fail = (message, code = "P0001") => { const e = new Error(message); e.code = code; throw e; };
+const matchOf = (id) => db.matches.find((m) => m.id === id);
+const tilesOf = (id) => db.tiles.filter((t) => t.match_id === id).sort((a, b) => a.idx - b.idx);
+const stOf = (id) => tilesOf(id).map((r) => ({ o: r.o, l: r.l, g: r.g ? Date.parse(r.g) : 0, p: { ...r.p }, rt: [...r.rt], sn: [...r.sn] }));
+const writeTile = (mid, idx, t) => { const r = db.tiles.find((x) => x.match_id === mid && x.idx === idx); Object.assign(r, { o: t.o, l: t.l, g: t.g ? new Date(t.g).toISOString() : null, p: t.p, rt: t.rt, sn: t.sn }); };
+const withStu = (p) => ({ ...p, student: stuOf(p.student_id) });
+const timeUp = (m) => m.status === "running" && Date.parse(m.ends_at) <= Date.now();
+
+export const teacher = {
+  async listMatches() {
+    sync(); await delay();
+    return db.matches.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map((m) => {
+      const ps = db.players.filter((p) => p.match_id === m.id);
+      return { ...m, players: ps.length, correct: ps.reduce((s, p) => s + p.correct, 0) };
+    });
+  },
+  async getMatch(id) { sync(); await delay(); return matchOf(id) || null; },
+  async createMatch({ mode, groups, pack, minutes }) {
+    sync();
+    if (db.matches.some((m) => m.status !== "ended")) fail("이미 열린 경기가 있어요.", "23505");
+    const m = { id: uid(), mode, groups: mode === "solo" ? null : groups, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null };
+    db.matches.push(m); save(); return m;
+  },
+  async deleteMatch(id) { sync(); for (const k of ["players", "teams", "tiles"]) db[k] = db[k].filter((x) => x.match_id !== id); db.matches = db.matches.filter((m) => m.id !== id); save(); },
+  async endMatch(id) { sync(); const m = matchOf(id); if (m && m.status !== "ended") { m.status = "ended"; m.ended_at = new Date().toISOString(); save(); } },
+  async start(id, map) {
+    sync();
+    const m = matchOf(id);
+    if (m.status !== "lobby") fail("이미 시작한 경기예요.");
+    const ps = db.players.filter((p) => p.match_id === id);
+    if (m.mode === "solo" && !ps.length) fail("아직 들어온 학생이 없어요.");
+    const teams = m.mode === "solo" ? Math.max(...ps.map((p) => p.team)) + 1 : m.groups;
+    map.k.forEach((_, idx) => db.tiles.push({ match_id: id, idx, ...emptyTile(), g: null, ver: 0 }));
+    for (let t = 0; t < teams; t++) db.teams.push({ match_id: id, idx: t, home: map.homes[t], student_id: m.mode === "solo" ? ps.find((p) => p.team === t)?.student_id ?? null : null });
+    Object.assign(m, { map, status: "running", started_at: new Date().toISOString(), ends_at: new Date(Date.now() + m.minutes * 60000).toISOString() });
+    save(); return m;
+  },
+  async setAssign(id, assign) { sync(); matchOf(id).assign = assign; save(); },
+  async setTeam(id, sid, team) { sync(); db.players.find((p) => p.match_id === id && p.student_id === sid).team = team; save(); },
+  async loadPlayers(id) { sync(); await delay(); return db.players.filter((p) => p.match_id === id).map(withStu); },
+  async loadBoard(id) { sync(); await delay(); return { tiles: tilesOf(id), teams: db.teams.filter((t) => t.match_id === id).sort((a, b) => a.idx - b.idx).map((t) => ({ ...t, student: stuOf(t.student_id) })) }; },
+  async listStudents() { await delay(); return STUDENTS; },
+};
+
+/** islands_join 흉내 */
+function join(m, sid) {
+  let p = db.players.find((x) => x.match_id === m.id && x.student_id === sid);
+  if (p) return p;
+  if (m.status === "ended") fail("ended");
+  const ps = db.players.filter((x) => x.match_id === m.id);
+  let team;
+  if (m.mode === "solo") {
+    team = ps.length ? Math.max(...ps.map((x) => x.team)) + 1 : 0;
+    if (m.status === "running") {
+      if (team >= m.map.homes.length) fail("full");
+      db.teams.push({ match_id: m.id, idx: team, home: m.map.homes[team], student_id: sid });
+    }
+  } else {
+    const a = m.mode === "pick" ? m.assign?.[sid] : undefined;
+    team = Number.isInteger(a) && a < m.groups ? a : [...Array(m.groups).keys()].sort((x, y) => ps.filter((q) => q.team === x).length - ps.filter((q) => q.team === y).length || x - y)[0];
+  }
+  p = { match_id: m.id, student_id: sid, team, q: null, qn: 0, correct: 0, wrong: 0, streak: 0, best: 0, joined_at: new Date().toISOString(), seen_at: new Date().toISOString() };
+  db.players.push(p); save();
+  return p;
+}
+
+/** 칸 하나에 정답 하나(서버 answer 의 칸 고치기) */
+function applyHit(m, team, tile) {
+  const st = stOf(m.id);
+  const act = actionFor(m.map, st, team, tile, Date.now(), teamView(m.map, st, team));
+  if (act.kind === "none") return { applied: false, why: act.why };
+  const out = hit(m.map, st[tile], team, act, tile, Date.now());
+  writeTile(m.id, tile, out.tile);
+  return { applied: true, kind: act.kind, done: out.done, gained: out.gained };
+}
+
+function stateFor(m, p, haveMap, extra = {}) {
+  const status = timeUp(m) ? "ended" : m.status;
+  const base = { ok: true, status, mode: m.mode, groups: m.groups, now: Date.now(), ends_at: m.ends_at, minutes: m.minutes, ...extra };
+  const me = { team: p.team, label: m.mode === "solo" ? null : `${p.team + 1}모둠`, correct: p.correct, wrong: p.wrong, streak: p.streak };
+  if (status === "lobby") return { ...base, me, players: db.players.filter((x) => x.match_id === m.id).length };
+  const st = stOf(m.id), teams = db.teams.filter((t) => t.match_id === m.id).sort((a, b) => a.idx - b.idx);
+  const correct = [];
+  db.players.filter((x) => x.match_id === m.id).forEach((x) => { correct[x.team] = (correct[x.team] || 0) + x.correct; });
+  const list = ranking(scores(m.map, st, teams.length), correct).map((x, i) => ({ rank: i + 1, ...x, correct: correct[x.team] || 0,
+    label: m.mode === "solo" ? null : `${x.team + 1}모둠`, student: m.mode === "solo" ? stuOf(teams[x.team]?.student_id) : null }));
+  const now = Date.now();
+  return { ...base, me, question: status === "running" && p.q ? { n: p.qn, t: p.q.t } : null, map: haveMap ? undefined : m.map,
+    tiles: st.map((t) => [t.o, t.l, t.p[p.team] ?? 0, t.rt.includes(p.team) ? 1 : 0, t.sn.includes(p.team) ? 1 : 0, t.g > now ? Math.ceil((t.g - now) / 1000) : 0]),
+    homes: teams.map((t) => t.home), ranking: list };
+}
+
+function ensureQ(m, p) { if (!timeUp(m) && m.status === "running" && !p.q) { p.q = makeQuestion(normPack(m.pack)); p.qn += 1; save(); } }
+
+/** 학생 api(가짜). studentId 로 그 학생 흉내 */
+export function createStudentApi({ studentId, matchId }) {
+  let haveMap = false;
+  const ctx = () => {
+    sync();
+    const m = matchOf(matchId) || db.matches.find((x) => x.status !== "ended") || db.matches[db.matches.length - 1];
+    if (!m) fail("선생님이 아직 경기를 만들지 않았어요.");
+    return m;
+  };
+  const done = (r) => { if (r.map) haveMap = true; return r; };
+  return {
+    async state() {
+      await delay();
+      const m = ctx();
+      let p;
+      try { p = join(m, studentId); } catch (e) { if (e.message === "ended") return { ok: true, status: "ended", joined: false }; throw e; }
+      ensureQ(m, p);
+      return done(stateFor(m, p, haveMap));
+    },
+    async answer(qn, answer, tile) {
+      await delay();
+      const m = ctx();
+      const p = join(m, studentId);
+      if (m.status !== "running" || timeUp(m)) return done(stateFor(m, p, haveMap, { result: { late: true } }));
+      if (qn !== p.qn) return done(stateFor(m, p, haveMap, { result: { stale: true } }));
+      const right = isRight(p.q, answer);
+      const result = { right, answer: right ? undefined : p.q.a };
+      Object.assign(p, { q: makeQuestion(normPack(m.pack)), qn: p.qn + 1, correct: p.correct + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), streak: right ? p.streak + 1 : 0 });
+      if (right && Number.isInteger(tile)) Object.assign(result, applyHit(m, p.team, tile));
+      save();
+      return done(stateFor(m, p, haveMap, { result }));
+    },
+    forgetMap() { haveMap = false; },
+  };
+}
+
+/** 시안용 가짜 학생: n 명이 들어온다 */
+export function fakeJoin(n = 6) {
+  sync();
+  const m = db.matches.find((x) => x.status !== "ended");
+  if (!m) return;
+  STUDENTS.slice(1, 1 + n).forEach((s) => { try { join(m, s.id); } catch { /* 자리 없음 */ } });
+  save();
+}
+
+/** 시안용 가짜 학생이 한 번씩 풀기(진행 중일 때). 칸을 고르는 규칙: 깃발·빼앗기 > 항로 > 안개 */
+export function botTick() {
+  sync();
+  const m = db.matches.find((x) => x.status === "running" && !timeUp(x));
+  if (!m) return;
+  const bots = db.players.filter((p) => p.match_id === m.id && p.student_id !== "stu-1");
+  for (const p of bots) {
+    if (Math.random() < 0.35) continue;
+    const st = stOf(m.id), view = teamView(m.map, st, p.team), now = Date.now();
+    const acts = st.map((_, i) => ({ i, a: actionFor(m.map, st, p.team, i, now, view) })).filter((x) => x.a.kind !== "none" && x.a.kind !== "light");
+    if (!acts.length) continue;
+    const pri = { capture: 3, flag: 4, route: 2, fog: 1 };
+    acts.sort((a, b) => pri[b.a.kind] - pri[a.a.kind] + (Math.random() - 0.5) * 2.5);
+    const right = Math.random() < 0.8;
+    p.correct += right ? 1 : 0; p.wrong += right ? 0 : 1;
+    if (right) applyHit(m, p.team, acts[0].i);
+  }
+  save();
+}
