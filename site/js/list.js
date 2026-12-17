@@ -53,7 +53,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-way", value: id, checked: id === groupWay,
       onchange: () => { groupWay = id; mode = id; sync(); } }), h("span", { text: label }))));
   const modeHint = h("p", { class: "isl-hint isl-home__hint" });
-  const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), seg("모둠 수", [2, 3, 4, 5, 6, 7, 8], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox);
+  const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), h("div", { class: "isl-home__grow" }, seg("모둠 수", [2, 3, 4, 5, 6, 7, 8], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox));
   const opsBox = h("div", { class: "isl-checks" }, OPS.map((o) =>
     h("label", { class: "isl-check" }, h("input", { type: "checkbox", value: o.id, checked: pack.ops.includes(o.id) }), h("span", { text: o.label }))));
   const lvBox = h("div", { class: "isl-radios isl-home__lv" }, LEVELS.map((l) =>

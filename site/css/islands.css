@@ -303,7 +303,7 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-myclass__row { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
 .isl-myclass__n { font-variant-numeric: tabular-nums; color: var(--ss-mut); }
 /* 정식판 첫 화면 세 칸: 설정 | 만든 경기 | 그림 */
-.isl-home3 { display: grid; grid-template-columns: minmax(0, 540px) minmax(260px, 360px) minmax(0, 1fr); gap: 24px; align-items: stretch;
+.isl-home3 { display: grid; grid-template-columns: minmax(0, 640px) minmax(260px, 340px) minmax(0, 1fr); gap: 24px; align-items: stretch;
   min-height: calc(100vh - 40px); min-height: calc(100dvh - 40px); }
 .isl-home__set, .isl-home__mid { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isl-home__set .isl-form { gap: 10px; }
@@ -312,7 +312,7 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-home__set .isl-radio { padding: 6px 10px; }
 .isl-home__set .isl-radio small { font-size: 13px; }
 .isl-home__set .isl-seg__b span { min-height: 40px; padding: 0 14px; }
-.isl-home__lv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.isl-home__lv { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }   /* 칸이 넓으면 세 줄로(태블릿에서 높이 줄이기) */
 .isl-home__make { justify-self: start; min-height: 52px; padding: 0 28px; font-size: 20px; }
 .isl-home__open { display: grid; gap: 12px; }
 .isl-home__game { display: grid; gap: 8px; justify-items: start; padding: 20px; box-shadow: var(--as-sh, var(--ap-shadow)); }
@@ -322,7 +322,8 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-home__go { min-height: 56px; padding: 0 24px; font-size: 20px; justify-self: stretch; }
 .isl-home__none { padding: 12px 0; }
 .isl-home__art { border-radius: var(--as-rad, 18px); }
-@media (max-width: 1100px) { .isl-home3 { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); } .isl-home__art { display: none; } }
+/* 태블릿 가로(1300px 이하): 그림 칸을 빼고 설정 칸을 넓혀 한 화면에(스크롤 없이) */
+@media (max-width: 1300px) { .isl-home3 { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); } .isl-home__art { display: none; } }
 @media (max-width: 860px) { .isl-home3 { grid-template-columns: minmax(0, 1fr); min-height: 0; } .isl-home__lv { grid-template-columns: minmax(0, 1fr); } }
 .isl-home__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px 0; }   /* 뒤 바탕 띠 없이 단추만 */
 .isl-home__set .isl-home__tabs .isl-seg__b span { display: flex; min-height: 48px; font-size: 18px; justify-content: center; }
@@ -351,6 +352,8 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
   .isl-home__make { min-height: 48px; font-size: 18px; }
 }
 .isl-home__time { gap: 5px; align-items: center; }
+/* 모둠 수와 모둠 나누기를 한 줄에(넓으면), 좁으면 아래로 */
+.isl-home__grow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .isl-home__set .isl-home__time .isl-seg__b span { padding: 0 10px; }
 /* 직접 넣기 칸: 단추와 같은 둥근 모양, 쓰면 고른 단추처럼 */
 .isl-home__own { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 0 10px 0 4px; border-radius: 980px; font-size: 16px; font-weight: 700;
