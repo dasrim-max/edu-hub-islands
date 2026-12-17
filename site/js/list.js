@@ -1,6 +1,6 @@
 // 교사 첫 화면: 경기 목록 + 새 경기 만들기. 열린(대기·진행 중) 경기는 맨 위에 크게, 끝난 경기는 아래에.
 // 교사마다 열린 경기는 하나만(학생이 "앱 전체"로 들어오면 그 경기로 가요).
-import { h, fill, MODES, MINUTES, modeOf, when, friendly } from "./common.js";
+import { h, fill, MODES, MINUTES, modeOf, when, friendly, fillNames, teamName } from "./common.js";
 import { OPS, LEVELS, DEFAULT_PACK, normPack, packLabel } from "./problems.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
 import { local } from "/shared/local.js";
@@ -40,6 +40,7 @@ export async function mountList({ root, api, onOpen, openNew = false, preset = n
     return h("li", { class: "isl-card" },
       h("button", { class: "isl-card__main", type: "button", onclick: () => onOpen(m.id) },
         h("span", { class: "isl-card__title", text: `${modeOf(m.mode).label}${m.groups ? ` · ${m.groups}모둠` : ""}` }),
+        m.groups && m.names?.length ? h("span", { class: "isl-card__meta", text: Array.from({ length: m.groups }, (_, t) => teamName(m.names, t)).join(" · ") }) : null,
         h("span", { class: "isl-card__meta", text: `${when(m.created_at)} · ${m.minutes}분 · ${packLabel(m.pack)}` }),
         h("span", { class: "isl-card__meta", text: `참가 ${m.players}명 · 맞힌 정답 ${m.correct}개` }),
         badge),
@@ -91,7 +92,7 @@ export async function mountList({ root, api, onOpen, openNew = false, preset = n
       if (!p) { fill(err, errorBox("셈(덧셈·뺄셈)과 수준을 하나 이상 골라 주세요.")); return; }
       okBtn.disabled = true;
       try {
-        const m = await api.createMatch({ mode, groups, pack: p, minutes });
+        const m = await api.createMatch({ mode, groups, pack: p, minutes, names: mode === "solo" ? [] : fillNames([], groups) });   // 모둠 이름은 자동으로 넣고, 대기 화면에서 바꿔요
         store.set("last", { mode, groups, pack: p, minutes });
         modal.close(true);
         onOpen(m.id);

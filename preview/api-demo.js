@@ -34,10 +34,10 @@ export const teacher = {
     });
   },
   async getMatch(id) { sync(); await delay(); return matchOf(id) || null; },
-  async createMatch({ mode, groups, pack, minutes }) {
+  async createMatch({ mode, groups, pack, minutes, names = [] }) {
     sync();
     if (db.matches.some((m) => m.status !== "ended")) fail("이미 열린 경기가 있어요.", "23505");
-    const m = { id: uid(), mode, groups: mode === "solo" ? null : groups, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null };
+    const m = { id: uid(), mode, groups: mode === "solo" ? null : groups, names: mode === "solo" ? [] : names, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null };
     db.matches.push(m); save(); return m;
   },
   async deleteMatch(id) { sync(); for (const k of ["players", "teams", "tiles"]) db[k] = db[k].filter((x) => x.match_id !== id); db.matches = db.matches.filter((m) => m.id !== id); save(); },
@@ -54,6 +54,7 @@ export const teacher = {
     Object.assign(m, { map, status: "running", started_at: new Date().toISOString(), ends_at: new Date(Date.now() + m.minutes * 60000).toISOString() });
     save(); return m;
   },
+  async setNames(id, names) { sync(); matchOf(id).names = names; save(); },
   async setAssign(id, assign) { sync(); matchOf(id).assign = assign; save(); },
   async setTeam(id, sid, team) { sync(); db.players.find((p) => p.match_id === id && p.student_id === sid).team = team; save(); },
   async loadPlayers(id) { sync(); await delay(); return db.players.filter((p) => p.match_id === id).map(withStu); },
@@ -95,7 +96,7 @@ function applyHit(m, team, tile) {
 
 function stateFor(m, p, haveMap, extra = {}) {
   const status = timeUp(m) ? "ended" : m.status;
-  const base = { ok: true, status, mode: m.mode, groups: m.groups, now: Date.now(), ends_at: m.ends_at, minutes: m.minutes, ...extra };
+  const base = { ok: true, status, mode: m.mode, groups: m.groups, names: m.names ?? [], now: Date.now(), ends_at: m.ends_at, minutes: m.minutes, ...extra };
   const me = { team: p.team, label: m.mode === "solo" ? null : `${p.team + 1}모둠`, correct: p.correct, wrong: p.wrong, streak: p.streak };
   if (status === "lobby") return { ...base, me, players: db.players.filter((x) => x.match_id === m.id).length };
   const st = stOf(m.id), teams = db.teams.filter((t) => t.match_id === m.id).sort((a, b) => a.idx - b.idx);

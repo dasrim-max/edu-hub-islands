@@ -1,9 +1,10 @@
-// 섬 개척단 차례 경기(기기 한 대) 규칙(순수 함수: 화면이 쓰고 시험이 확인). 서버를 쓰지 않아요.
+// 섬피스 바다모험 차례 경기(기기 한 대) 규칙(순수 함수: 화면이 쓰고 시험이 확인). 서버를 쓰지 않아요.
 // 전자칠판·TV 한 대를 모둠이 돌아가며 써요: 모둠 차례가 오면 정해진 시간(차례 시간) 동안 문제를 연달아 풀고,
 // 맞힌 정답은 고른 칸에 쌓여요(판 규칙은 rules.js 그대로). 모둠마다 정한 바퀴만큼 돌면 끝.
 // 보호 시간(GUARD_MS)·불빛 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
 import { generateMap, emptyTile, actionFor, hit, scores, ranking } from "./rules.js";
 import { makeQuestion, normPack, DEFAULT_PACK } from "./problems.js";
+import { cleanName } from "./names.js";
 
 export const TURN_GROUPS = [2, 3, 4, 5, 6];
 export const TURN_SECS = [20, 30, 45, 60, 90];
@@ -12,10 +13,12 @@ export const QUEUE = 4;   // 한꺼번에 보이는 문제 수(첫 문제를 푸
 
 const pickOf = (list, v, d) => (list.includes(Number(v)) ? Number(v) : d);
 
-/** 설정 검사: { groups, pack, sec, rounds } */
+/** 설정 검사: { groups, pack, sec, rounds, names } (names = 모둠 이름, 빈 칸이면 "1모둠"처럼) */
 export function normTurnCfg(c = {}) {
+  const groups = pickOf(TURN_GROUPS, c.groups, 4);
   return {
-    groups: pickOf(TURN_GROUPS, c.groups, 4),
+    groups,
+    names: Array.from({ length: groups }, (_, i) => cleanName(Array.isArray(c.names) ? c.names[i] : "")),
     pack: normPack(c.pack) || DEFAULT_PACK,
     sec: pickOf(TURN_SECS, c.sec, 30),
     rounds: pickOf(TURN_ROUNDS, c.rounds, 4),

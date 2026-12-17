@@ -1,4 +1,4 @@
-// 섬 개척단 순수 로직 시험: node --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
+// 섬피스 바다모험 순수 로직 시험: node --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -180,7 +180,8 @@ test("DB 줄 ↔ 칸 상태, 학생에게는 우리 팀 것만", () => {
 import * as T from "../../../site/js/turn-core.js";
 
 test("차례 경기: 설정 검사·차례 순서·시계·끝", () => {
-  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 0, pack: null }), { groups: 4, pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4 });
+  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 0, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4 });
+  assert.deepEqual(T.normTurnCfg({ groups: 2, names: ["  햇살 모둠", "아주아주긴이름이에요", "남는 이름"] }).names, ["햇살", "아주아주긴이"]);
   const g = T.newGame({ groups: 2, sec: 20, rounds: 3 }, 42);
   assert.ok(T.validGame(g));
   assert.equal(g.map.homes.length, 2);
@@ -228,4 +229,32 @@ test("차례 경기: 보호 시간은 경기 시계로(쉬는 동안 멈춤)", (
   assert.equal(R.actionFor(g.map, g.st, 1, land, g.ms).kind, "none");   // 아직 보호 중(시계가 안 갔음)
   T.advance(g, R.GUARD_MS);
   assert.equal(R.actionFor(g.map, g.st, 1, land, g.ms).kind, "capture");
+});
+
+import * as N from "../../../site/js/names.js";
+test("모둠 이름: 다듬기·빈칸과 겹침은 자동 이름·화면 이름", () => {
+  assert.equal(N.cleanName("  햇살   모둠 "), "햇살");
+  assert.equal(N.cleanName("일곱글자넘는이름"), "일곱글자넘는");
+  const names = N.fillNames(["햇살", "햇살", "", "바람모둠"], 4, R.rng(3));
+  assert.equal(names.length, 4); assert.equal(names[0], "햇살"); assert.equal(names[3], "바람");
+  assert.equal(new Set(names).size, 4);
+  assert.ok(names.every((x) => x && x.length <= N.NAME_MAX));
+  assert.equal(N.teamName(["햇살"], 0), "햇살 모둠");
+  assert.equal(N.teamName([], 2), "3모둠");
+  assert.equal(N.teamName(["7"], 0), "7모둠");
+});
+
+test("판: 가장 큰 섬은 가운데(산꼭대기), 모둠 항구는 가장자리 고리, 항구끼리 붙지 않음", () => {
+  for (const [teams, solo] of [[2, false], [4, false], [6, false], [8, false], [30, true], [36, true]]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = R.generateMap({ teams, solo, seed }), g = R.grid(m.R), c = g.at.get("0,0");
+      const big = Math.max(...m.islands.map((x) => x.size));
+      assert.ok(m.i[c] >= 0 && m.islands[m.i[c]].size === big, `가운데 섬 ${teams} ${seed}`);
+      assert.equal(m.islands.filter((x) => x.size === big).length, 1);
+      assert.equal(m.h[c], 3);
+      assert.equal(m.homes.length, teams);
+      if (!solo) assert.ok(m.homes.every((x) => g.ring0(x) === m.R - 1), `모둠 항구는 가장자리 ${teams} ${seed}`);
+      assert.ok(m.homes.every((x) => g.nb[x].every((y) => !m.homes.includes(y))));
+    }
+  }
 });

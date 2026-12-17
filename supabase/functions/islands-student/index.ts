@@ -1,4 +1,4 @@
-// 섬 개척단 학생 쪽. 학생은 DB 를 직접 쓰지 못하고 이 함수만 거친다(세션·참여 자격은 공통 입구 studentRequest 가 확인).
+// 섬피스 바다모험 학생 쪽. 학생은 DB 를 직접 쓰지 못하고 이 함수만 거친다(세션·참여 자격은 공통 입구 studentRequest 가 확인).
 //   content_id = 경기 id                         : 그 경기
 //   content_id = APP_ENTRY_ID(앱 전체 링크·앱 바구니) : "matches" 로 지금 열린 경기 → 고른 경기 id 를 match_id 로 state·answer
 // action
@@ -14,7 +14,7 @@ import { isRight, makeQuestion, normPack } from "./problems.js";
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
 const ACTIONS = ["matches", "state", "answer"];
-const M_COLS = "id, teacher_id, mode, groups, pack, minutes, status, started_at, ends_at, ended_at";
+const M_COLS = "id, teacher_id, mode, groups, names, pack, minutes, status, started_at, ends_at, ended_at";
 const STUDENT = "student:students(id, grade, class_no, number, nickname)";
 const SEEN_EVERY_MS = 30_000;
 const GROUP = (t: number) => `${t + 1}모둠`;
@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
   {
     const { data, error } = await admin.rpc("islands_join", { p_match: match.id, p_student: me });
     if (error) {
-      if (/full/.test(error.message)) return fail(409, "full", "모항 자리가 다 찼어요. 선생님께 말해 주세요.");
+      if (/full/.test(error.message)) return fail(409, "full", "항구 자리가 다 찼어요. 선생님께 말해 주세요.");
       if (/ended/.test(error.message)) return json(req, { ok: true, status: "ended", joined: false, mode: match.mode });
       return fail(500, "server_error", "경기에 들어가지 못했어요. 다시 해 주세요.");
     }
@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
   /** 지금 상태(state·answer 가 함께 씀) */
   async function state(extra: Record<string, unknown> = {}) {
     const st = status();
-    const base = { ok: true, status: st, mode: match.mode, groups: match.groups, now: now(), ends_at: match.ends_at, minutes: match.minutes, ...extra };
+    const base = { ok: true, status: st, mode: match.mode, groups: match.groups, names: match.mode === "solo" ? [] : (match.names ?? []), now: now(), ends_at: match.ends_at, minutes: match.minutes, ...extra };
     const team = player.team as number;
     const meInfo = { team, label: match.mode === "solo" ? null : GROUP(team), correct: player.correct, wrong: player.wrong, streak: player.streak };
     if (st === "lobby") {

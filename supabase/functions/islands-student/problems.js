@@ -1,4 +1,4 @@
-// 섬 개척단 문제 만들기(순수 함수: 화면·서버가 함께 씀). 서버 쪽 사본: supabase/functions/islands-student/problems.js
+// 섬피스 바다모험 문제 만들기(순수 함수: 화면·서버가 함께 씀). 서버 쪽 사본: supabase/functions/islands-student/problems.js
 // 1단계는 1~2학년 덧셈·뺄셈을 그때그때 만든다. 나중에 학년·단원별 문제 꾸러미를 더할 때 LEVELS 와 makeQuestion 만 늘리면 된다.
 //   pack = { ops: ["add", "sub"], levels: [1, 2] }  →  makeQuestion(pack) = { t: "7 + 8", a: 15 }
 

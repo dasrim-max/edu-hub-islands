@@ -1,6 +1,6 @@
 // 교사 경기 화면 하나: 대기(학생 초대·모둠 보기) → 진행 중(교실 TV: 전체 지도 + 순위 + 남은 시간) → 끝(순위·시상대).
 // 학생 이름은 nameOf(이 컴퓨터의 실명 표, 없으면 "7번 · 파란고래"). 모둠경기는 모둠 점수만 순위에 보여요.
-import { h, fill, modeOf, groupName, clock, friendly } from "./common.js";
+import { h, fill, modeOf, clock, friendly, teamName, fillNames, NAME_MAX } from "./common.js";
 import { packLabel } from "./problems.js";
 import { generateMap, scores, ranking, MAX_TEAMS } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
@@ -9,11 +9,12 @@ import { startPolling } from "./poll.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
 
 const POLL_MS = 2000;
-const SOLO_SPARE = 4;   // 개인 경기: 늦게 오는 학생 몫의 모항
+const SOLO_SPARE = 4;   // 개인 경기: 늦게 오는 학생 몫의 항구
 
 export async function mountMatch({ root, api, matchId, nameOf = null, onBack, onInvite, onNew, onTitle = () => {} }) {
   const who = (s) => (s ? String(nameOf ? nameOf(s) : `${s.number}번 · ${s.nickname || ""}`) : "이름 없음");
   let match = null, poll = null, tick = null, board = null, view = "";
+  const tn = (t) => teamName(match?.names, t);   // "햇살 모둠"
 
   root.replaceChildren(loadingBox("경기를 불러오는 중이에요"));
   async function reload() {
@@ -45,8 +46,10 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
         h("h1", { class: "isl-title", text: "학생을 기다리는 중이에요" }),
         h("p", { class: "isl-desc", text: `${summary()}. 학생 초대를 눌러 QR·참여 코드를 보여 주고, 모두 들어오면 경기 시작을 눌러요.` })),
       err,
-      match.mode === "pick" ? h("div", { class: "isl-row" }, h("button", { class: "ss-btn", type: "button", text: "학생 명단에서 모둠 미리 정하기", onclick: () => pickGroups() }),
-        h("span", { class: "isl-hint", text: "정하지 않은 학생은 들어올 때 사람이 적은 모둠으로 가요." })) : null,
+      match.mode !== "solo" ? h("div", { class: "isl-row" },
+        h("button", { class: "ss-btn", type: "button", text: "모둠 이름 정하기", onclick: () => editNames() }),
+        match.mode === "pick" ? h("button", { class: "ss-btn", type: "button", text: "학생 명단에서 모둠 미리 정하기", onclick: () => pickGroups() }) : null,
+        h("span", { class: "isl-hint", text: match.mode === "pick" ? "정하지 않은 학생은 들어올 때 사람이 적은 모둠으로 가요." : "아이들이 정한 모둠 이름을 넣어도 돼요." })) : null,
       list);
 
     startBtn.addEventListener("click", async () => {
@@ -69,13 +72,13 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       }
       const cols = Array.from({ length: match.groups }, (_, g) => players.filter((p) => p.team === g));
       fill(list, h("div", { class: "isl-groups" }, cols.map((ps, g) => h("section", { class: "isl-group" },
-        h("h2", { class: `isl-group__head ${teamClass(g)}` }, h("span", { class: "isl-dot", "aria-hidden": "true" }), h("span", { text: `${groupName(g)} · ${ps.length}명` })),
+        h("h2", { class: `isl-group__head ${teamClass(g)}` }, h("span", { class: "isl-dot", "aria-hidden": "true" }), h("span", { text: `${tn(g)} · ${ps.length}명` })),
         ps.length ? h("ul", { class: "isl-members" }, ps.map((p) => member(p))) : h("p", { class: "isl-hint", text: "아직 없어요" })))));
     }
     function member(p) {
       if (match.mode !== "pick") return h("li", { class: "isl-member", text: who(p.student) });
       const sel = h("select", { class: "ss-input isl-member__sel", "aria-label": `${who(p.student)} 모둠` },
-        Array.from({ length: match.groups }, (_, g) => h("option", { value: g, selected: g === p.team, text: groupName(g) })));
+        Array.from({ length: match.groups }, (_, g) => h("option", { value: g, selected: g === p.team, text: tn(g) })));
       sel.addEventListener("change", async () => {
         try { await api.setTeam(match.id, p.student_id, Number(sel.value)); poll?.now(); }
         catch (e) { fill(err, errorBox(e.message || friendly(e))); }
@@ -83,6 +86,28 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       return h("li", { class: "isl-member" }, h("span", { text: who(p.student) }), sel);
     }
     poll = startPolling(load, POLL_MS, { onError: (e) => { if (!players.length) fill(list, errorBox(e.message || "불러오지 못했어요.", () => poll.now())); } });
+  }
+
+  /** 모둠 이름(별칭): 학생들 희망을 받아 넣거나 자동으로. 비우면 자동 이름 */
+  function editNames() {
+    let names = Array.from({ length: match.groups }, (_, i) => match.names?.[i] || "");
+    const box = h("div", { class: "isl-names" });
+    const draw = () => fill(box, names.map((x, i) => h("label", { class: "isl-name" },
+      h("span", { class: `isl-dot ${teamClass(i)}`, "aria-hidden": "true" }),
+      h("input", { class: "ss-input", type: "text", maxlength: NAME_MAX, value: x, placeholder: `${i + 1}모둠`, "aria-label": `${i + 1}번째 모둠 이름`, oninput: (e) => { names[i] = e.target.value; } }),
+      h("span", { class: "isl-name__suf", text: "모둠" }))));
+    draw();
+    const err = h("div", { class: "isl-formerr" });
+    const save = h("button", { class: "ss-btn ss-btn--main", type: "button", text: "저장" });
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      const next = fillNames(names, match.groups);
+      try { await api.setNames(match.id, next); match.names = next; m.close(true); poll?.now(); }
+      catch (e) { save.disabled = false; fill(err, errorBox(e.message || friendly(e))); }
+    });
+    const m = openModal({ title: "모둠 이름 정하기", body: [h("p", { class: "isl-hint", text: `${NAME_MAX}글자까지. 예) 햇살 → 햇살 모둠. 비우면 자동 이름이 들어가요.` }), box,
+      h("div", { class: "isl-row" }, h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "자동으로 정하기", onclick: () => { names = fillNames([], match.groups); draw(); } })), err],
+      foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close(false) }), save] });
   }
 
   /** 교사 선택 모둠: 반을 고르고 학생마다 모둠을 정해 둔다(match.assign). 이미 들어온 학생은 그 자리에서 옮겨져요 */
@@ -102,7 +127,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       const list = students.filter((s) => `${s.grade}-${s.class_no}` === cls);
       fill(rows, h("ul", { class: "isl-assign__list" }, list.map((s) => {
         const sel = h("select", { class: "ss-input", "aria-label": `${who(s)} 모둠` }, h("option", { value: "", text: "정하지 않음" }),
-          Array.from({ length: match.groups }, (_, g) => h("option", { value: g, selected: assign[s.id] === g, text: groupName(g) })));
+          Array.from({ length: match.groups }, (_, g) => h("option", { value: g, selected: assign[s.id] === g, text: tn(g) })));
         sel.addEventListener("change", () => { if (sel.value === "") delete assign[s.id]; else assign[s.id] = Number(sel.value); });
         return h("li", { class: "isl-assign__row" }, h("span", { text: who(s) }), sel);
       })));
@@ -175,8 +200,8 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const correct = [];
     players.forEach((p) => { correct[p.team] = (correct[p.team] || 0) + p.correct; });
     const rank = ranking(scores(match.map, st, teams.length), correct);
-    const nameOfTeam = (t) => (match.mode === "solo" ? who(teams[t]?.student) : groupName(t));
-    const shortOf = (t) => (match.mode === "solo" ? (teams[t]?.student ? `${teams[t].student.number}번` : `${t + 1}`) : groupName(t));
+    const nameOfTeam = (t) => (match.mode === "solo" ? who(teams[t]?.student) : tn(t));
+    const shortOf = (t) => (match.mode === "solo" ? (teams[t]?.student ? `${teams[t].student.number}번` : `${t + 1}`) : tn(t));
     const joined = new Set(players.map((p) => p.team));
     const labels = teams.filter((t) => match.mode !== "solo" || joined.has(t.idx)).map((t) => ({ team: t.idx, text: shortOf(t.idx) }));
     board.draw({ map: match.map, st, team: null, labels, teams: teams.length });

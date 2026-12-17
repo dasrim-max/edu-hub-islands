@@ -1,8 +1,8 @@
-// 섬 개척단 판 그리기(SVG, 밝은 만화 바다). 육각 칸을 비스듬히 눌러 입체처럼 보이게 하고, 섬은 높이만큼 솟게 그린다.
+// 섬피스 바다모험 판 그리기(SVG, 밝은 만화 바다). 육각 칸을 비스듬히 눌러 입체처럼 보이게 하고, 섬은 높이만큼 솟게 그린다.
 //   const b = createBoard({ host, onPick });   b.draw({ map, st, team, view, picked, mode, labels });   b.destroy()
 //   st    : 칸 상태 목록(rules.js 의 { o, l, g, p, rt, sn })
 //   team  : 학생 화면이면 우리 팀 번호(안개·도전 칸을 우리 팀 눈으로), 교사 화면이면 null(안개 없이 전체)
-//   labels: 모항 이름표 [{ team, text }] (교사 화면: "1모둠", "7번")
+//   labels: 항구 이름표 [{ team, text }] (교사 화면: "1모둠", "7번")
 // 그림(나무·깃발 등)은 img/art.svg 의 symbol, 색은 css/islands-art.css. 글자는 모두 textContent 로 넣는다.
 import { HOME, LAND, SEA, VORTEX, actionFor, grid, teamView } from "./rules.js";
 
@@ -67,7 +67,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     for (const i of order) {
       const t = st[i];
       const homeOf = map.homes.indexOf(i);
-      const kind = map.k[i] === HOME && homeOf >= teams ? SEA : map.k[i];   // 아무도 쓰지 않는 모항(개인 경기 남는 자리)은 바다로
+      const kind = map.k[i] === HOME && homeOf >= teams ? SEA : map.k[i];   // 아무도 쓰지 않는 항구(개인 경기 남는 자리)은 바다로
       const known = !student || view.known[i] === 1;
       const act = acts?.[i];
       const frontier = student && !known && act.kind === "fog";
@@ -160,6 +160,6 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
 function cellLabel(map, i, t, act, fog) {
   if (fog) return "안개";
   const k = map.k[i];
-  const name = k === HOME ? "모항" : k === SEA ? "바다" : k === VORTEX ? "소용돌이" : map.islands[map.i[i]]?.name || "섬";
+  const name = k === HOME ? "항구" : k === SEA ? "바다" : k === VORTEX ? "소용돌이" : map.islands[map.i[i]]?.name || "섬";
   return act && act.kind !== "none" ? `${name} 도전` : name;
 }

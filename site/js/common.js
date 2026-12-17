@@ -1,9 +1,9 @@
-// 섬 개척단 화면 공통 도구. 교사·학생이 입력한 글은 모두 textContent 로만 넣어요(h()의 text·자식 글자).
+// 섬피스 바다모험 화면 공통 도구. 교사·학생이 입력한 글은 모두 textContent 로만 넣어요(h()의 text·자식 글자).
 import { h } from "/shared/ui.js";
 export { h };
 
 export const SLUG = "islands";
-export const APP_NAME = "섬 개척단";
+export const APP_NAME = "섬피스 바다모험";
 export const VERSION = "1.0";   // 선생님이 정할 때만 올려요. initApp({ appVersion }) 로 넘겨 쌤허브 앱 이름표에 보여요
 export const FN = "islands-student";
 
@@ -14,13 +14,16 @@ export const fill = (el, ...kids) => el.replaceChildren(...only(kids));
 
 /** 경기 방식 */
 export const MODES = [
-  { id: "solo", label: "개인 경기", hint: "한 명이 한 기기로, 저마다 모항 하나에서 시작해요. 순위에 학생 이름표가 보여요." },
+  { id: "solo", label: "개인 경기", hint: "한 명이 한 기기로, 저마다 항구 하나에서 시작해요. 순위에 학생 이름표가 보여요." },
   { id: "random", label: "랜덤 모둠경기", hint: "모둠 수만 정하면 들어온 학생을 모둠에 고르게 나눠요. 모둠 점수만 보여요." },
   { id: "pick", label: "모둠경기 (선생님이 모둠 정하기)", hint: "학생 명단에서 모둠을 직접 짜요. 정하지 않은 학생은 사람이 적은 모둠으로 가요. 모둠 점수만 보여요." },
 ];
 export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
 export const MINUTES = [3, 5, 10, 15, 20];
 export const groupName = (t) => `${t + 1}모둠`;
+
+// 모둠 이름(별칭)은 names.js(순수 함수, 시험 가능)
+export { AUTO_NAMES, NAME_MAX, cleanName, fillNames, teamName } from "./names.js";
 
 /** 누른 칸에 따라 정답이 하는 일(학생 화면 문구) */
 export const ACT_TEXT = {

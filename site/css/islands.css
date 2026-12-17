@@ -1,5 +1,5 @@
 /* ==========================================================================
-   섬 개척단 — islands.css (화면 틀)
+   섬피스 바다모험 — islands.css (화면 틀)
    색·글꼴·모서리는 앱 스타일 변수(--as-*)를 따라요. 스타일 번호가 없으면 애플 기본 스타일(skin-apple.css). 새 색은 만들지 않아요.
    바다 판 그림 색(바다·섬·안개·팀 색)은 islands-art.css 에만 있어요.
    공통 버튼·입력·알림·팝업은 components.css 의 ss- 클래스. 요소 선택자는 .isl-app 안으로 좁혀서 공통 팝업을 건드리지 않아요.
@@ -209,3 +209,8 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
   .isl-turn__tv .isl-tv__map { height: calc(100dvh - 92px); }
   .isl-turn__side { max-height: calc(100dvh - 92px); }
 }
+/* 모둠 이름 넣기 */
+.isl-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.isl-name { display: flex; align-items: center; gap: 8px; }
+.isl-name .ss-input { flex: 1; min-width: 0; }
+.isl-name__suf { font-size: 16px; opacity: .75; }

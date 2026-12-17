@@ -1,4 +1,4 @@
-// 섬 개척단 학생 함수의 순수 도구(시험: logic.test.ts). DB 줄 ↔ 규칙(rules.js)의 칸 상태, 학생에게 보낼 판.
+// 섬피스 바다모험 학생 함수의 순수 도구(시험: logic.test.ts). DB 줄 ↔ 규칙(rules.js)의 칸 상태, 학생에게 보낼 판.
 import { emptyTile } from "./rules.js";
 
 export const SLUG = "islands";

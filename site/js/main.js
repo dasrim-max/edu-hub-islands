@@ -1,4 +1,4 @@
-// 섬 개척단 입구. 쌤허브 공통 입구(initApp)가 주소로 교사·학생을 가르고, 여기서는 화면만 고릅니다.
+// 섬피스 바다모험 입구. 쌤허브 공통 입구(initApp)가 주소로 교사·학생을 가르고, 여기서는 화면만 고릅니다.
 //   /islands/                          교사: 경기 목록   (?mode=new 이면 바로 새 경기 만들기)
 //   /islands/?m=<경기 id>               교사: 경기(대기 → 진행 중 → 끝)
 //   /islands/?as=student&c=<경기 id>    학생: 그 경기
@@ -26,7 +26,7 @@ if (studentUrl) {
   document.getElementById("bar").remove();        // 학생 화면에는 쌤허브 메뉴를 넣지 않아요
 }
 
-// appHome: 이름표의 "섬 개척단"을 누르면 경기 목록. 앱 이름은 화면에 따로 넣지 않아요(이름표가 보여 줘요)
+// appHome: 이름표의 "섬피스 바다모험"을 누르면 경기 목록. 앱 이름은 화면에 따로 넣지 않아요(이름표가 보여 줘요)
 const app = await initApp({ appSlug: SLUG, appName: APP_NAME, appVersion: VERSION, appHome: "./", topbar: studentUrl ? undefined : "#bar", guest: true });
 
 if (app.role === "guest") {
@@ -53,7 +53,7 @@ if (app.role === "guest") {
   await roster?.loadRoster(hub.user.id).catch(() => {});
   const nameOf = roster?.nameOf ?? null;
   const m = q.get("m");
-  const invite = (match) => hub.openInvite({ appSlug: SLUG, contentId: match.id, title: `섬 개척단 · ${modeOf(match.mode).label}` });
+  const invite = (match) => hub.openInvite({ appSlug: SLUG, contentId: match.id, title: `${APP_NAME} · ${modeOf(match.mode).label}` });
   const goList = () => { location.href = "./"; };
   const goMatch = (id) => { location.href = `?m=${encodeURIComponent(id)}`; };
   if (q.get("turn") === "1") {

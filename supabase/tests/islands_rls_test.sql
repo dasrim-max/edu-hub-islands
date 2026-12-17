@@ -175,6 +175,18 @@ insert into r(name,pass) select '교사A: 모둠경기 시작 → 팀 3개(학�
   and (select count(*) from islands_teams where match_id='50000000-0000-4000-8000-00000000000b' and student_id is not null)=0;
 update islands_matches set status='ended', ended_at=now() where id='50000000-0000-4000-8000-00000000000b';
 
+-- 모둠 이름(별칭)
+update islands_matches set names='["햇살","파도","고래"]' where id='50000000-0000-4000-8000-00000000000b';
+insert into r(name,pass) select '교사A: 모둠 이름 저장', (select names->>0 from islands_matches where id='50000000-0000-4000-8000-00000000000b')='햇살';
+do $$ begin
+  update islands_matches set names='["일곱글자넘는이름"]' where id='50000000-0000-4000-8000-00000000000b';
+  insert into r(name,pass) values ('모둠 이름: 6글자 넘으면 막힘', false);
+exception when check_violation then insert into r(name,pass) values ('모둠 이름: 6글자 넘으면 막힘', true); end $$;
+do $$ begin
+  update islands_matches set names='[1,2]' where id='50000000-0000-4000-8000-00000000000b';
+  insert into r(name,pass) values ('모둠 이름: 글자만', false);
+exception when check_violation then insert into r(name,pass) values ('모둠 이름: 글자만', true); end $$;
+
 -- 교사 선택 모둠경기(2모둠): 1·2번은 2모둠(1)으로 미리 정함
 insert into islands_matches (teacher_id, mode, groups, pack, minutes)
 values ('11111111-1111-4111-8111-111111111111','pick',2,'{"ops":["sub"],"levels":[2]}',10);

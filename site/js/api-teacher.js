@@ -3,7 +3,7 @@
 import { friendly } from "./common.js";
 
 const STUDENT = "student:students(id, grade, class_no, number, nickname)";
-const M_COLS = "id, mode, groups, pack, minutes, status, assign, created_at, started_at, ends_at, ended_at";
+const M_COLS = "id, mode, groups, names, pack, minutes, status, assign, created_at, started_at, ends_at, ended_at";
 
 /** DB 칸 줄 → 규칙(rules.js)의 칸 상태 */
 export function tilesFromRows(rows, n) {
@@ -32,8 +32,8 @@ export function createTeacherApi(hub) {
     async getMatch(id) {
       return take(await sb.from("islands_matches").select(`${M_COLS}, map`).eq("id", id).maybeSingle());
     },
-    async createMatch({ mode, groups, pack, minutes }) {
-      return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: mode === "solo" ? null : groups, pack, minutes }).select(M_COLS).single());
+    async createMatch({ mode, groups, pack, minutes, names = [] }) {
+      return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: mode === "solo" ? null : groups, names: mode === "solo" ? [] : names, pack, minutes }).select(M_COLS).single());
     },
     async deleteMatch(id) { take(await sb.from("islands_matches").delete().eq("id", id)); },
     async endMatch(id) {
@@ -41,6 +41,8 @@ export function createTeacherApi(hub) {
     },
     /** 경기 시작: 화면이 만든 판(rules.generateMap)을 넘기면 DB 함수가 칸·팀을 만들고 시계를 건다 */
     async start(id, map) { return take(await sb.rpc("islands_start", { p_match: id, p_map: map })); },
+    /** 모둠 이름(별칭) 고치기 */
+    async setNames(id, names) { take(await sb.from("islands_matches").update({ names }).eq("id", id)); },
     async setAssign(id, assign) { take(await sb.from("islands_matches").update({ assign }).eq("id", id)); },
     async setTeam(matchId, studentId, team) { take(await sb.from("islands_players").update({ team }).eq("match_id", matchId).eq("student_id", studentId)); },
     /** 대기·진행 화면이 몇 초마다 읽는 것 */

@@ -2,7 +2,7 @@
 //   지도에서 갈 곳(점선 칸)을 누르고 문제를 풀면, 맞힌 정답이 그 칸에 모여요. 틀려도 아무것도 줄지 않아요.
 // 글자 20px 이상·터치 52px 이상은 CSS(.isl-stu)에서. 학생 이름은 me.label·labelFor 만(실명을 적는 칸 없음).
 // 모둠경기는 모둠 점수만 보여 줘요(개인 점수·순위 없음).
-import { h, fill, ACT_TEXT, clock, groupName } from "./common.js";
+import { h, fill, ACT_TEXT, clock, teamName } from "./common.js";
 import { tileName } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { tilesFromView } from "./api-student.js";
@@ -62,9 +62,10 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   }
 
   const now = () => Date.now() + offset;
+  const tn = (t) => teamName(last?.names, t);   // "햇살 모둠"
   const myTeam = () => last?.me?.team ?? 0;
   const st = () => (last?.tiles ? tilesFromView(last.tiles, myTeam(), Date.now()) : []);
-  const teamText = () => (last?.mode === "solo" ? "★ 나" : groupName(myTeam()));
+  const teamText = () => (last?.mode === "solo" ? "★ 나" : tn(myTeam()));
 
   function apply(s) {
     note.hidden = true;
@@ -82,7 +83,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   function showLobby(s) {
     screen = "lobby";
     onTitle("기다리는 중");
-    const who = s.mode === "solo" ? `${me.label || "나"} 학생으로 들어왔어요` : `우리 모둠은 ${groupName(s.me?.team ?? 0)}이에요`;
+    const who = s.mode === "solo" ? `${me.label || "나"} 학생으로 들어왔어요` : `우리 모둠은 ${tn(s.me?.team ?? 0)}이에요`;
     fill(root, h("section", { class: "isl-stu__wait" },
       h("p", { class: "isl-stu__big", text: "곧 바다가 열려요" }),
       h("p", { class: "isl-stu__team" }, s.mode === "solo" ? null : h("span", { class: `isl-stu__dot ${teamClass(s.me?.team ?? 0)}`, "aria-hidden": "true" }), h("span", { text: who })),
@@ -204,14 +205,14 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       return;
     }
     const mine = s.ranking.find((r) => r.team === myTeam());
-    const name = (r) => (s.mode === "solo" ? (r.team === myTeam() ? "★ 나" : labelFor(r.student, me) || "이름 없음") : `${groupName(r.team)}${r.team === myTeam() ? " (우리)" : ""}`);
+    const name = (r) => (s.mode === "solo" ? (r.team === myTeam() ? "★ 나" : labelFor(r.student, me) || "이름 없음") : `${tn(r.team)}${r.team === myTeam() ? " (우리)" : ""}`);
     const top = s.ranking.slice(0, 10);
     const list = h("ol", { class: "isl-stu__rank" }, top.map((r) => h("li", { class: `isl-stu__row${r.team === myTeam() ? " is-me" : ""}` },
       h("span", { class: "isl-stu__no", text: `${r.rank}` }), h("span", { class: `isl-stu__dot ${teamClass(r.team)}`, "aria-hidden": "true" }),
       h("span", { class: "isl-stu__nm", text: name(r) }), h("span", { class: "isl-stu__pt", text: `${r.score}점` }))));
     const result = h("section", { class: "isl-stu__panel isl-stu__panel--end" },
       h("p", { class: "isl-stu__big", text: "경기가 끝났어요" }),
-      mine ? h("p", { class: "isl-stu__target", text: `${s.mode === "solo" ? "나는" : `${groupName(myTeam())}은`} ${mine.rank}위 · ${mine.score}점` }) : null,
+      mine ? h("p", { class: "isl-stu__target", text: `${s.mode === "solo" ? "나는" : `${tn(myTeam())}은`} ${mine.rank}위 · ${mine.score}점` }) : null,
       list);
     if (map && s.tiles) {
       fill(root, h("div", { class: "isl-stu__game" }, h("div", { class: "isl-stu__main" }, mapHost, result)));
