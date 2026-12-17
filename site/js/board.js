@@ -62,7 +62,15 @@ function edgeLand(map, c) {
 }
 
 /** 파도 무늬: 바다 칸 셋에 하나쯤(칸마다 늘 같게) */
-const waveAt = (map, i) => ((i * 40503 + map.seed * 13) >>> 0) % 3 === 0;
+/** 열린 바다 꾸밈(칸마다 늘 같게): 파도 세 가지·반짝임·물고기 그림자. 단조롭지 않게 열에 일곱 칸쯤 */
+function seaDeco(map, i, route) {
+  const r = hash(i * 40503 + map.seed * 13) % 20;
+  if (route) return r < 6 ? ["waveA", "waveB", "waveC"][r % 3] : null;   // 항로 칸은 조금만(항로 점이 잘 보이게)
+  if (r < 10) return ["waveA", "waveB", "waveC"][r % 3];
+  if (r < 13) return "glint";
+  if (r < 15) return "fish";
+  return null;
+}
 
 /** 이 칸에 다른 모둠이 모은 정답 [[팀, 수]] (많은 순) */
 const rivalsOf = (t, team) => Object.entries(t?.p || {}).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
@@ -176,7 +184,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         }
       } else {
         if (kind === VORTEX) gEl.append(use("vortex", x, top));
-        else if (!boxSet.has(i) && !t.rt.length && waveAt(map, i)) gEl.append(use(((i * 31 + map.seed) >>> 0) % 2 ? "waveA" : "waveB", x, top));   // 바다 곳곳 파도 무늬
+        else if (!boxSet.has(i)) { const d = seaDeco(map, i, t.rt.length > 0); if (d) gEl.append(use(d, x, top)); }   // 바다 곳곳 파도·반짝임·물고기
         if (boxSet.has(i)) gEl.append(use("box", x, top));   // 미스터리 상자: 항로를 그으면 아이템
         if ((student && t.rt.includes(team)) || (!student && t.rt.length)) gEl.append(use("route", x, top));
       }
