@@ -66,6 +66,12 @@ const waveAt = (map, i) => ((i * 40503 + map.seed * 13) >>> 0) % 3 === 0;
 
 /** 이 칸에 다른 모둠이 모은 정답 [[팀, 수]] (많은 순) */
 const rivalsOf = (t, team) => Object.entries(t?.p || {}).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+/** 교사 화면(진행 중): 어느 모둠이든 찾아낸 칸만 1. 아직 아무도 못 찾은 곳은 구름으로 가려요(TV 로 섬 위치가 미리 보이지 않게) */
+export function seenByAny(map, st, teams) {
+  const out = new Uint8Array(st.length);
+  for (const t of teams) teamView(map, st, t).known.forEach((v, i) => { if (v) out[i] = 1; });
+  return out;
+}
 export const teamClass = (t) => `isl-t${((t % TEAM_COLORS) + TEAM_COLORS) % TEAM_COLORS}`;
 
 export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
@@ -97,14 +103,15 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
    * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), boxes(미스터리 상자 칸, 차례 경기), extend(한 칸 더), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
    * 돌려주는 값: { actions: 칸마다 할 수 있는 일(학생 화면) }
    */
-  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false }) {
+  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false, reveal = null }) {
     const { g, pos, order } = geometry(map.R);
     const n = g.cells.length;
     const student = team !== null && team !== undefined;
     const view = student ? (extend ? widenReach(teamView(map, st, team)) : teamView(map, st, team)) : null;
+    const seen = !student && reveal ? seenByAny(map, st, reveal) : null;   // 교사: 찾아낸 곳만
     const boxSet = new Set(boxes);
     const acts = student ? st.map((_, i) => actionFor(map, st, team, i, now, view)) : null;
-    const key = JSON.stringify([map.seed, map.R, zoom, boxes, extend, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind)]);
+    const key = JSON.stringify([map.seed, map.R, zoom, boxes, extend, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind), seen ? seen.join("") : ""]);
     if (key === lastKey) return { actions: acts };
     lastKey = key;
     lastTeams = teams;
@@ -117,7 +124,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       const t = st[i];
       const homeOf = map.homes.indexOf(i);
       const kind = map.k[i] === HOME && homeOf >= teams ? SEA : map.k[i];   // 아무도 쓰지 않는 항구(개인 경기 남는 자리)은 바다로
-      const known = !student || view.known[i] === 1;
+      const known = student ? view.known[i] === 1 : !seen || seen[i] === 1;
       const act = acts?.[i];
       const frontier = student && !known && act.kind === "fog";
       if (student && !known && !frontier) {
@@ -132,7 +139,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       }
       shown.push(i);
       const land = kind === LAND || kind === HOME, h = map.h[i] || 0;
-      const fog = student && !known;
+      const fog = !known;
       const e = fog ? 10 : kind === HOME ? 16 : kind === LAND ? [0, 16, 28, 42][h] : 0;
       const { x, y } = pos[i], top = y - e, d = e + 8;
       const tone = fog ? "fog" : land ? "land" : "sea";

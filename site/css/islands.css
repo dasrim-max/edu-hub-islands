@@ -270,3 +270,21 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-isle__who { font-size: 14px; color: var(--ss-mut); }
 @keyframes isl-hot { 50% { transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .isl-isle__c.is-hot { animation: none; } }
+/* 교사 현황(진행 중·끝): 지도·순위·섬별 현황이 한 화면에 */
+.isl-tv--fit { grid-template-columns: minmax(0, 1fr) 380px; }
+.isl-tv--fit .isl-tv__map { height: calc(100vh - 96px); height: calc(100dvh - 96px); min-height: 320px; max-height: none; }
+.isl-tv--fit .isl-tv__side { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow: auto; align-content: start; gap: 8px; padding: 12px; }
+.isl-tv--fit .isl-rank { max-height: none; overflow: visible; gap: 6px; }
+.isl-tv--fit .isl-rank__row { padding: 5px 10px; }
+.isl-tv--fit .isl-isles__list { grid-template-columns: 1fr 1fr; gap: 6px; }
+.isl-tv--fit .isl-isle { padding: 6px 8px; gap: 3px; }
+.isl-tv--fit .isl-isle__nm { font-size: 14px; }
+.isl-tv--fit .isl-isle__c { width: 12px; height: 12px; }
+.isl-tv--fit .isl-isle__who { font-size: 12px; }
+.isl-tv--fit .isl-sub { margin: 0; }
+@media (max-width: 960px) {
+  .isl-tv--fit { grid-template-columns: minmax(0, 1fr); }
+  .isl-tv--fit .isl-tv__map { height: 58vh; }
+  .isl-tv--fit .isl-tv__side { max-height: none; }
+}
+.isl-app:has(.isl-tv--fit) { padding-bottom: 12px; }

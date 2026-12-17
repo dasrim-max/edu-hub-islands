@@ -3,7 +3,7 @@
 import { h, fill, modeOf, clock, friendly, teamName, fillNames, NAME_MAX } from "./common.js";
 import { packLabel } from "./problems.js";
 import { generateMap, scores, ranking, MAX_TEAMS } from "./rules.js";
-import { createBoard, teamClass } from "./board.js";
+import { createBoard, teamClass, seenByAny } from "./board.js";
 import { tilesFromRows } from "./api-teacher.js";
 import { startPolling } from "./poll.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
@@ -166,7 +166,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const mapHost = h("div", { class: "isl-tv__map isl-art" });
     const side = h("aside", { class: "isl-tv__side", "aria-live": "polite" });
     const err = h("div", { class: "isl-formerr" });
-    fill(root, h("header", { class: "isl-head" }, headTools(inviteBtn(), timeEl, endBtn)), err, h("div", { class: "isl-tv" }, mapHost, side));
+    fill(root, h("header", { class: "isl-head" }, headTools(inviteBtn(), timeEl, endBtn)), err, h("div", { class: "isl-tv isl-tv--fit" }, mapHost, side));
     board = createBoard({ host: mapHost, label: "모든 팀의 바다 지도" });
     const endsAt = new Date(match.ends_at).getTime();
     let ending = false;
@@ -204,7 +204,10 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const shortOf = (t) => (match.mode === "solo" ? (teams[t]?.student ? `${teams[t].student.number}번` : `${t + 1}`) : tn(t));
     const joined = new Set(players.map((p) => p.team));
     const labels = teams.filter((t) => match.mode !== "solo" || joined.has(t.idx)).map((t) => ({ team: t.idx, text: shortOf(t.idx) }));
-    board.draw({ map: match.map, st, team: null, labels, teams: teams.length });
+    // 진행 중에는 모둠들이 찾아낸 곳만(섬 위치가 TV 로 미리 보이지 않게), 끝나면 바다 전체
+    const finders = teams.map((t) => t.idx).filter((t) => match.mode !== "solo" || joined.has(t));
+    const seen = final ? null : seenByAny(match.map, st, finders);
+    board.draw({ map: match.map, st, team: null, labels, teams: teams.length, reveal: final ? null : finders });
     const shownRank = rank.filter((r) => match.mode !== "solo" || joined.has(r.team));
     const total = players.reduce((s, p) => s + p.correct, 0);
     const rows = shownRank.map((r, i) => h("li", { class: `isl-rank__row${final && i < 3 ? " is-top" : ""}` },
@@ -216,20 +219,23 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     fill(side,
       h("h2", { class: "isl-sub", text: final ? "최종 순위" : "지금 순위" }),
       rows.length ? h("ol", { class: "isl-rank" }, rows) : emptyBox("아직 점수가 없어요", ""),
-      islesBox(st, shortOf),
+      islesBox(st, shortOf, seen),
       h("p", { class: "isl-hint", text: `참가 ${players.length}명 · 맞힌 정답 ${total}개` }),
       h("p", { class: "isl-hint", text: "점수 = 우리 땅 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 섬을 모두 가지면 그 섬 점수 2배." }));
   }
 
   /** 섬별 현황: 섬마다 칸 동그라미(차지한 모둠 색, 빈 칸은 흐리게) + 누가 몇 칸 + 다투는 칸 수. 큰 섬부터 */
-  function islesBox(st, shortOf) {
-    const list = match.map.islands.map((isl, id) => ({ isl, id })).filter((x) => x.isl.size >= 2)
-      .sort((a, b) => b.isl.size - a.isl.size).slice(0, 8);
-    if (!list.length) return null;
+  function islesBox(st, shortOf, seen) {
+    const big = match.map.islands.filter((isl) => isl.size >= 2);
+    const found = big.filter((isl) => !seen || isl.tiles.some((i) => seen[i]));   // 찾아낸 섬만
+    const list = found.sort((a, b) => b.size - a.size).slice(0, 8).map((isl) => ({ isl }));
+    const hidden = big.length - found.length;
+    const more = hidden ? h("p", { class: "isl-hint", text: `아직 찾지 못한 섬 ${hidden}개` }) : null;
+    if (!list.length) return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), more);
     const rows = list.map(({ isl }) => {
       const cnt = new Map();
       let fight = 0;
-      const cells = isl.tiles.map((i) => {
+      const cells = isl.tiles.filter((i) => !seen || seen[i]).map((i) => {
         const t = st[i], o = t?.o ?? -1;
         if (o >= 0) cnt.set(o, (cnt.get(o) || 0) + 1);
         const hot = Object.entries(t?.p || {}).some(([k, v]) => Number(k) !== o && v > 0);
@@ -239,11 +245,11 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       const whole = cnt.size === 1 && [...cnt.values()][0] === isl.size;
       const who = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${shortOf(t).replace(/ 모둠$/, "")} ${n}`).join(" · ");
       return h("li", { class: "isl-isle" },
-        h("span", { class: "isl-isle__nm", text: `${isl.name} (${isl.size}칸)` }),
+        h("span", { class: "isl-isle__nm", text: !seen || isl.tiles.every((i) => seen[i]) ? `${isl.name} (${isl.size}칸)` : `${isl.name} (찾는 중)` }),
         h("span", { class: "isl-isle__cells" }, ...cells),
         h("span", { class: "isl-isle__who", text: [whole ? "섬 전체 차지 · 점수 2배" : who || "아직 주인 없음", fight ? `다투는 칸 ${fight}` : ""].filter(Boolean).join(" · ") }));
     });
-    return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), h("ul", { class: "isl-isles__list" }, rows));
+    return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), h("ul", { class: "isl-isles__list" }, rows), more);
   }
 
   // ── 끝 ──
@@ -254,7 +260,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const side = h("aside", { class: "isl-tv__side" }, loadingBox("순위를 계산하는 중이에요"));
     fill(root, h("header", { class: "isl-head" }, headTools(h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "같은 설정으로 새 경기", onclick: () => onNew(match) })),
       h("h1", { class: "isl-title", text: "경기가 끝났어요" }), h("p", { class: "isl-desc", text: summary() })),
-      h("div", { class: "isl-tv" }, mapHost, side));
+      h("div", { class: "isl-tv isl-tv--fit" }, mapHost, side));
     if (!match.map) { fill(side, emptyBox("시작하지 않은 경기예요", "학생이 들어오기 전에 끝났어요.")); mapHost.remove(); return; }
     board = createBoard({ host: mapHost, label: "경기가 끝난 바다 지도" });
     try {
