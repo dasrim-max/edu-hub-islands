@@ -30,15 +30,11 @@ if (studentUrl) {
 }
 
 // appHome: 이름표의 "섬피스 바다모험"을 누르면 경기 목록. 앱 이름은 화면에 따로 넣지 않아요(이름표가 보여 줘요)
-const GUEST_STYLE = "G10";
 const app = await initApp({ appSlug: SLUG, appName: APP_NAME, appVersion: VERSION, appHome: "./", topbar: studentUrl ? undefined : "#bar", guest: true });
 
 if (app.role === "guest") {
   // 체험판: 로그인 없이 기기 한 대로 모둠 차례 경기. 경기는 이 기기에만 저장해요.
   // ?link=코드 = 선생님 PC 의 QR 로 들어온 태블릿: 경기 상태를 그 PC 로 전달만 해요(relay.js, 서버에 저장 없음)
-  // 체험판은 로그인이 없어 공통 입구가 관리자 표의 스타일 번호를 읽지 않아요 → 정식판과 같은 번호를 여기서 넣어요
-  // (관리자 표 islands = G10. 공통 입구가 guest 에도 넣어 주면 이 줄은 지워요 — README "포털에 요청할 것")
-  if (!document.documentElement.dataset.appStyle) document.documentElement.dataset.appStyle = GUEST_STYLE;
   document.getElementById("bar").remove();
   mountTurn({ root, guest: true, onTitle: setTitle, link: q.get("link") });
 } else if (app.role === "student") {
