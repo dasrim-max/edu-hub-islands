@@ -41,6 +41,11 @@ export function radiusFor(teams, solo) {
   return R;
 }
 
+/** 지도 크기 고르기(차례 경기): more = 기본 반지름에서 더하거나 뺄 칸(-1 작게 … +2 아주 넓게), 4~10 사이 */
+export const mapRadius = (teams, solo, more = 0) => Math.max(4, Math.min(10, radiusFor(teams, solo) + (Number.isInteger(more) ? more : 0)));
+/** 반지름 R 인 지도의 칸 수 */
+export const cellCount = (R) => 3 * R * (R + 1) + 1;
+
 /** 같은 씨앗이면 늘 같은 수(mulberry32) */
 export function rng(seed) {
   let a = seed >>> 0;
@@ -61,9 +66,9 @@ const NAMES = ["고래섬", "진주섬", "산호섬", "별섬", "달섬", "소�
  * 새 판 만들기. teams = 팀(항구) 수. 돌려주는 값은 DB(islands_matches.map)에 그대로 저장한다.
  * { v:1, R, seed, k:[칸 종류], h:[높이 0~3], i:[섬 번호 또는 -1], islands:[{ name, size, tiles }], homes:[칸 번호] }
  */
-export function generateMap({ teams, solo = false, seed = 1 }) {
+export function generateMap({ teams, solo = false, seed = 1, grow: more = 0 }) {
   teams = Math.max(1, Math.min(MAX_TEAMS, teams | 0));
-  const R = radiusFor(teams, solo), g = grid(R), n = g.cells.length, rnd = rng(seed);
+  const R = mapRadius(teams, solo, more), g = grid(R), n = g.cells.length, rnd = rng(seed);
   const k = new Array(n).fill(SEA), h = new Array(n).fill(0), isl = new Array(n).fill(-1);
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 

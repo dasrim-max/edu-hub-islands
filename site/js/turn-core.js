@@ -2,18 +2,28 @@
 // 전자칠판·TV 한 대를 모둠이 돌아가며 써요: 모둠 차례가 오면 정해진 시간(차례 시간) 동안 문제를 연달아 풀고,
 // 맞힌 정답은 고른 칸에 쌓여요(판 규칙은 rules.js 그대로). 모둠마다 정한 바퀴만큼 돌면 끝.
 // 보호 시간(GUARD_MS)·불빛 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
-import { generateMap, emptyTile, actionFor, hit, scores, ranking } from "./rules.js";
+import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking } from "./rules.js";
 import { makeQuestion, normPack, DEFAULT_PACK } from "./problems.js";
 import { cleanName } from "./names.js";
 
 export const TURN_GROUPS = [2, 3, 4, 5, 6];
 export const TURN_SECS = [20, 30, 45, 60, 90];
 export const TURN_ROUNDS = [3, 4, 5, 6, 8];
+/** 지도 크기: 기본(모둠 수에 맞춘 크기)에서 고리를 빼거나 더해요 */
+export const MAP_SIZES = [
+  { id: "s", more: -1, label: "작게" },
+  { id: "m", more: 0, label: "보통" },
+  { id: "l", more: 1, label: "넓게" },
+  { id: "xl", more: 2, label: "아주 넓게" },
+];
+const sizeOf = (id) => MAP_SIZES.find((x) => x.id === id) || MAP_SIZES[1];
+/** 이 설정으로 만들 지도의 칸 수 */
+export const mapCells = (cfg) => cellCount(mapRadius(cfg.groups, false, sizeOf(cfg.size).more));
 export const QUEUE = 4;   // 한꺼번에 보이는 문제 수(첫 문제를 푸는 동안 모둠원이 다음 문제를 미리 풀어요)
 
 const pickOf = (list, v, d) => (list.includes(Number(v)) ? Number(v) : d);
 
-/** 설정 검사: { groups, pack, sec, rounds, names } (names = 모둠 이름, 빈 칸이면 "1모둠"처럼) */
+/** 설정 검사: { groups, pack, sec, rounds, names, size } (names = 모둠 이름, 빈 칸이면 "1모둠"처럼) */
 export function normTurnCfg(c = {}) {
   const groups = pickOf(TURN_GROUPS, c.groups, 4);
   return {
@@ -22,6 +32,7 @@ export function normTurnCfg(c = {}) {
     pack: normPack(c.pack) || DEFAULT_PACK,
     sec: pickOf(TURN_SECS, c.sec, 30),
     rounds: pickOf(TURN_ROUNDS, c.rounds, 4),
+    size: sizeOf(c.size).id,
   };
 }
 
@@ -31,7 +42,7 @@ export const estimateMin = (cfg) => Math.max(1, Math.round((cfg.groups * cfg.rou
 /** 새 경기. 이 값을 그대로 이 기기에 저장해 두었다가 이어서 할 수 있어요 */
 export function newGame(cfgIn, seed = Math.floor(Math.random() * 2 ** 31)) {
   const cfg = normTurnCfg(cfgIn);
-  const map = generateMap({ teams: cfg.groups, solo: false, seed });
+  const map = generateMap({ teams: cfg.groups, solo: false, seed, grow: sizeOf(cfg.size).more });
   return {
     v: 1, cfg, seed, map,
     st: map.k.map(() => emptyTile()),

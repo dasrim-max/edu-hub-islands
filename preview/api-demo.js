@@ -106,7 +106,12 @@ function stateFor(m, p, haveMap, extra = {}) {
     label: m.mode === "solo" ? null : `${x.team + 1}모둠`, student: m.mode === "solo" ? stuOf(teams[x.team]?.student_id) : null }));
   const now = Date.now();
   return { ...base, me, question: status === "running" && p.q ? { n: p.qn, t: p.q.t } : null, map: haveMap ? undefined : m.map,
-    tiles: st.map((t) => [t.o, t.l, t.p[p.team] ?? 0, t.rt.includes(p.team) ? 1 : 0, t.sn.includes(p.team) ? 1 : 0, t.g > now ? Math.ceil((t.g - now) / 1000) : 0]),
+    tiles: st.map((t) => {
+      const row = [t.o, t.l, t.p[p.team] ?? 0, t.rt.includes(p.team) ? 1 : 0, t.sn.includes(p.team) ? 1 : 0, t.g > now ? Math.ceil((t.g - now) / 1000) : 0];
+      const rv = Object.fromEntries(Object.entries(t.p).filter(([k, v]) => k !== String(p.team) && v > 0));
+      if (Object.keys(rv).length) row.push(rv);
+      return row;
+    }),
     homes: teams.map((t) => t.home), ranking: list };
 }
 

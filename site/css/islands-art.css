@@ -56,3 +56,5 @@
   .isl-picked { animation: isl-pulse 1.2s ease-in-out infinite; }
   @keyframes isl-pulse { 50% { stroke-width: 7; } }
 }
+/* 같은 섬 칸을 노리는 다른 모둠이 모은 정답: 그 모둠 색 동그라미 */
+.isl-prog--rival circle { fill: currentColor; stroke: #ffffff; }

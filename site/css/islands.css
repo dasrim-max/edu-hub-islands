@@ -214,3 +214,38 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-name { display: flex; align-items: center; gap: 8px; }
 .isl-name .ss-input { flex: 1; min-width: 0; }
 .isl-name__suf { font-size: 16px; opacity: .75; }
+.isl-turn__pts { margin: 2px 0 6px; font-size: 20px; font-weight: 700; color: var(--as-ink, var(--ss-text)); opacity: .8; }
+.isl-turn__rival { font-weight: 700; }
+
+/* ---- 차례 경기 설정 화면: 한 화면에(왼쪽 설정, 오른쪽 바다 그림) ---- */
+.isl-turn__setup { display: grid; grid-template-columns: minmax(0, 880px) minmax(0, 1fr); gap: 24px; align-items: stretch;
+  min-height: calc(100dvh - 40px); }
+.isl-turn__left { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.isl-turn__left .isl-head { gap: 6px; }
+.isl-turn__left .isl-turn__form { gap: 12px; max-width: none; }
+.isl-turn__left .isl-field { gap: 6px; }
+.isl-turn__left .isl-field legend { margin-bottom: 4px; }
+.isl-turn__left .isl-turn__resume { padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
+.isl-turn__pair { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); justify-content: start; gap: 12px 28px; }
+.isl-turn__left .isl-radios { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.isl-turn__left .isl-radio { padding: 6px 10px; }
+.isl-turn__left .isl-seg__b span { min-height: 40px; padding: 0 16px; }
+.isl-turn__left .isl-names { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+/* 오른쪽 그림: 왼쪽 가장자리가 바탕색으로 스며들게(그라데이션 가리개) */
+.isl-turn__hero { position: relative; display: grid; align-content: end; padding: 16px; border-radius: var(--as-rad, 18px); overflow: hidden; min-height: 0; }
+.isl-turn__heroimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28%); mask-image: linear-gradient(to right, transparent 0, #000 28%); }
+.isl-turn__hero .isl-turn__join { position: relative; max-width: 420px; justify-self: end; box-shadow: var(--as-sh, var(--ap-shadow)); }
+@media (max-width: 1100px) {
+  .isl-turn__setup { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .isl-turn__hero { min-height: 260px; }
+  .isl-turn__heroimg { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30%); mask-image: linear-gradient(to bottom, transparent 0, #000 30%); }
+  .isl-turn__hero .isl-turn__join { justify-self: stretch; max-width: none; }
+}
+@media (max-width: 720px) { .isl-turn__pair { grid-template-columns: minmax(0, 1fr); } }
+.isl-app.isl-turn:has(.isl-turn__setup) { max-width: 1800px; }
+.isl-turn__hero .isl-app ul.isl-turn__perks, .isl-turn__hero .isl-turn__perks { font-size: 15px; }
+@media (max-height: 820px) and (min-width: 1101px) {
+  .isl-turn__left, .isl-turn__left .isl-turn__form { gap: 8px; }
+  .isl-turn__left .isl-names .ss-input { min-height: 38px; }
+}

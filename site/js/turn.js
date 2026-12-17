@@ -5,9 +5,9 @@
 // 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
 import { h, fill, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } from "./common.js";
 import { OPS, LEVELS, isRight } from "./problems.js";
-import { tileName, VORTEX } from "./rules.js";
+import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
-import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
+import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
 import { ask, errorBox } from "/shared/dialog.js";
 import { local } from "/shared/local.js";
@@ -16,6 +16,7 @@ const store = local("islands");
 const SAVE_KEY = "turn-game", CFG_KEY = "turn-last";
 const LOGIN_URL = `/login.html?next=${encodeURIComponent("/islands/?launch=hub")}`;
 const HUB_URL = "/islands/?launch=hub";
+const ZOOM = 1.3;   // 차례 경기 지도는 조금 더 높은 곳에서 봐요(보이는 둘레가 약 30% 넓게): 탐험할 안개가 넓게 보이게
 
 export function mountTurn({ root, guest = false, onBack = null, onTitle = () => {} }) {
   let g = null;            // 경기 상태(turn-core)
@@ -60,6 +61,9 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const estEl = h("p", { class: "isl-hint" });
     const est = () => { estEl.textContent = `모둠마다 ${cfg.rounds}번씩, 한 번에 ${cfg.sec}초 · 다 하면 약 ${estimateMin(cfg)}분`; };
     est();
+    const sizeEl = h("p", { class: "isl-hint" });
+    const sizeHint = () => { sizeEl.textContent = `${cfg.groups}모둠이면 지도 ${mapCells(cfg)}칸 · 처음에는 항구 둘레만 보이고 나머지는 안개예요`; };
+    sizeHint();
     const err = h("div", { class: "isl-formerr" });
     const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: () => {
       const pack = { ops: [...opsBox.querySelectorAll("input:checked")].map((x) => x.value), levels: [...lvBox.querySelectorAll("input:checked")].map((x) => Number(x.value)) };
@@ -75,7 +79,11 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       onBack ? h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "← 경기 목록", onclick: () => leave() }) : null,
       h("span", { class: "isl-head__sp" }),
       guest ? h("a", { class: "ss-btn isl-menu-btn", href: HUB_URL, text: "쌤허브 선생님 로그인" }) : null);
-    fill(root,
+    // 왼쪽 = 설정(한 화면에), 오른쪽 = 바다 그림(왼쪽으로 갈수록 바탕에 스며들게). 체험판 가입 안내는 그림 위 카드로
+    const hero = h("div", { class: "isl-turn__hero" },
+      h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero.svg", import.meta.url).href, alt: "", "aria-hidden": "true", decoding: "async" }),
+      guest ? joinCard("우리 반 학생 모두가 각자 태블릿으로 겨루려면") : null);
+    fill(root, h("div", { class: "isl-turn__setup" }, h("div", { class: "isl-turn__left" },
       h("header", { class: "isl-head" }, tools,
         h("h1", { class: "isl-title", text: guest ? `${APP_NAME} 체험판` : "한 대로 차례 경기" }),
         h("p", { class: "isl-desc", text: "전자칠판이나 TV 한 대로 모둠이 돌아가며 해요. 차례가 오면 정해진 시간 동안 문제를 풀어 안개를 걷고, 항로를 긋고, 섬에 깃발을 꽂아요. 로그인 없이 이 기기에서만 돌아가요." })),
@@ -85,14 +93,17 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
           h("button", { class: "ss-btn ss-btn--main", type: "button", text: "이어서 하기", onclick: () => start(resume) }),
           h("button", { class: "ss-btn", type: "button", text: "지우기", onclick: () => { store.remove(SAVE_KEY); setup(); } }))) : null,
       h("div", { class: "isl-form isl-turn__form" },
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수" }), seg("모둠 수", TURN_GROUPS, cfg.groups, (n) => `${n}모둠`, (n) => { cfg.groups = n; drawNames(); })),
+        h("div", { class: "isl-turn__pair" },
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수" }), seg("모둠 수", TURN_GROUPS, cfg.groups, (n) => `${n}모둠`, (n) => { cfg.groups = n; drawNames(); sizeHint(); })),
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "지도 크기 · 넓을수록 탐험할 곳이 많아요" }),
+            seg("지도 크기", MAP_SIZES.map((x) => x.id), cfg.size, (id) => MAP_SIZES.find((x) => x.id === id).label, (id) => { cfg.size = id; sizeHint(); }), sizeEl)),
         h("fieldset", { class: "isl-field" }, h("legend", { text: `모둠 이름 · ${NAME_MAX}글자까지, 비우면 자동` }), nameBox,
           h("div", { class: "isl-row" }, autoBtn, h("span", { class: "isl-hint", text: "아이들이 정한 이름을 넣어도 돼요. 예) 햇살 → 햇살 모둠" }))),
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 모둠이 한 번에 푸는 시간" }), seg("차례 시간", TURN_SECS, cfg.sec, (n) => `${n}초`, (n) => { cfg.sec = n; })),
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례가 오는 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => `${n}번`, (n) => { cfg.rounds = n; }), estEl),
+        h("div", { class: "isl-turn__pair" },
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 번에 푸는 시간" }), seg("차례 시간", TURN_SECS, cfg.sec, (n) => `${n}초`, (n) => { cfg.sec = n; })),
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => `${n}번`, (n) => { cfg.rounds = n; }))),
         h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
-        err, h("div", { class: "isl-row" }, startBtn)),
-      guest ? joinCard("우리 반 학생 모두가 각자 태블릿으로 겨루려면") : null);
+        err, h("div", { class: "isl-row" }, startBtn, estEl))), hero));
   }
 
   /** 체험판: 쌤허브 가입 안내(조용히, 설정·끝 화면에만) */
@@ -119,6 +130,8 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   // 차례 중 패널
   const teamEl = h("p", { class: "isl-turn__team" });
   const timeEl = h("span", { class: "isl-turn__time", "aria-label": "남은 시간" });
+  const ptsEl = h("p", { class: "isl-turn__pts" });      // 지금 우리 모둠 점수
+  const rivalEl = h("p", { class: "isl-stu__tip isl-turn__rival" });   // 같은 칸을 노리는 모둠
   const targetTitle = h("p", { class: "isl-stu__target" });
   const targetTip = h("p", { class: "isl-stu__tip" });
   const meter = h("progress", { class: "isl-stu__meter", max: 1, value: 0 });
@@ -132,7 +145,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     keyBtn("0"),
     h("button", { class: "isl-key isl-key--ok", type: "button", text: "확인", onclick: () => submit() }));
   const playPanel = h("div", { class: "isl-turn__play" },
-    h("div", { class: "isl-turn__teamrow" }, teamEl, timeEl), targetTitle, targetTip, meter, qList, ansEl, keys, feedback);
+    h("div", { class: "isl-turn__teamrow" }, teamEl, timeEl), ptsEl, targetTitle, targetTip, rivalEl, meter, qList, ansEl, keys, feedback);
 
   function start(game) {
     g = game;
@@ -253,14 +266,23 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function redraw() {
     if (!g) return;
     const team = phase === "end" ? null : teamOf(g);
-    const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups });
+    const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups, zoom: ZOOM, nameOf: tn });
     actions = r.actions;
+    if (team !== null) {
+      const me = standings(g).find((x) => x.team === team);
+      ptsEl.textContent = me ? `지금 ${me.score}점 · 땅 ${me.tiles}칸 · ${me.rank}위` : "";
+    }
     if (phase === "play" || phase === "paused") showTarget();
   }
   function showTarget() {
     const act = picked >= 0 ? actions?.[picked] : null;
     const can = !!act && act.kind !== "none" && phase === "play";
     keys.querySelectorAll("button").forEach((b) => { b.disabled = !can; });
+    const team = teamOf(g);
+    const rv = picked >= 0 && act && g.map.k[picked] === LAND && act.kind !== "fog"
+      ? Object.entries(g.st[picked].p).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1]) : [];
+    rivalEl.textContent = rv.length ? `같이 노리는 모둠: ${rv.map(([t, n]) => `${tn(t)} ${n}개`).join(" · ")}` : "";
+    rivalEl.hidden = !rv.length;
     if (!act) { targetTitle.textContent = "지도에서 갈 곳을 눌러요"; targetTip.textContent = "점선 칸이 지금 도전할 수 있는 칸이에요"; meter.hidden = true; return; }
     if (act.kind === "none") { targetTitle.textContent = tileName(g.map, picked); targetTip.textContent = act.why || ""; meter.hidden = true; return; }
     const txt = ACT_TEXT[act.kind];

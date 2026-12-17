@@ -23,6 +23,8 @@ const hexPts = (cx, cy, sc = 1) => ANG.map((a) => `${f(cx + S * sc * Math.cos(a)
 const vtx = (cx, cy, j) => [cx + S * Math.cos(ANG[j]), cy + S * Math.sin(ANG[j]) * K];
 const quad = (a, b, d) => [a, b, [b[0], b[1] + d], [a[0], a[1] + d]].map((p) => `${f(p[0])},${f(p[1])}`).join(" ");
 const use = (id, cx, top, extra = {}) => el("use", { href: `${ART}#${id}`, x: f(cx - 40), y: f(top - 60), width: 80, height: 80, ...extra });
+/** 이 칸에 다른 모둠이 모은 정답 [[팀, 수]] (많은 순) */
+const rivalsOf = (t, team) => Object.entries(t?.p || {}).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
 export const teamClass = (t) => `isl-t${((t % TEAM_COLORS) + TEAM_COLORS) % TEAM_COLORS}`;
 
 export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
@@ -47,16 +49,16 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
   svg.addEventListener("keydown", onKey);
 
   /**
-   * opts: { map, st, team (null = 교사), picked, labels, now, focusAll }
+   * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
    * 돌려주는 값: { actions: 칸마다 할 수 있는 일(학생 화면) }
    */
-  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length }) {
+  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠` }) {
     const { g, pos, order } = geometry(map.R);
     const n = g.cells.length;
     const student = team !== null && team !== undefined;
     const view = student ? teamView(map, st, team) : null;
     const acts = student ? st.map((_, i) => actionFor(map, st, team, i, now, view)) : null;
-    const key = JSON.stringify([map.seed, map.R, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p[team] || 0, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind)]);
+    const key = JSON.stringify([map.seed, map.R, zoom, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind)]);
     if (key === lastKey) return { actions: acts };
     lastKey = key;
     lastTeams = teams;
@@ -109,18 +111,21 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       }
       if (student && act.kind !== "none" && i !== picked) gEl.append(el("polygon", { class: "isl-reach", points: hexPts(x, top, 0.84) }));
       if (i === picked) gEl.append(el("polygon", { class: "isl-picked", points: hexPts(x, top, 0.9) }));
-      // 우리가 모은 정답(학생 화면): 작은 숫자
-      if (student && i !== picked && (act.kind === "flag" || act.kind === "capture" || act.kind === "fog") && act.have > 0) {
-        gEl.append(el("g", { class: "isl-prog", "aria-hidden": "true" }, el("circle", { cx: f(x + 18), cy: f(top - 14), r: 13 }),
-          txt(`${act.have}`, x + 18, top - 9, 14)));
+      // 모은 정답: 우리 모둠(진한 동그라미, 오른쪽) + 같은 섬 칸을 노리는 다른 모둠(그 모둠 색, 왼쪽으로)
+      if (i !== picked) {
+        if (student && (act.kind === "flag" || act.kind === "capture" || act.kind === "fog") && act.have > 0) gEl.append(prog(act.have, x + 18, top - 14));
+        if (land && !fog && kind === LAND) rivalsOf(t, team).slice(0, 3).forEach(([rt, n], j) => gEl.append(prog(n, x - 18 - j * 26, top - 14, rt)));
       }
       const lab = labelOf.get(i);
       if (lab) gEl.append(tag(lab.text, x, top + 22, lab.team));
       frag.append(gEl);
     }
     svg.replaceChildren(frag);
-    if (picked >= 0 && acts) svg.append(bubble(pos[picked].x, pos[picked].y - elev(map, picked, student && !view.known[picked]), acts[picked]));
-    fit(focusAll || !student ? [...Array(n).keys()] : shown, pos);
+    if (picked >= 0 && acts) {
+      const rv = map.k[picked] === LAND && view.known[picked] ? rivalsOf(st[picked], team) : [];
+      svg.append(bubble(pos[picked].x, pos[picked].y - elev(map, picked, student && !view.known[picked]), acts[picked], rv, nameOf));
+    }
+    fit(focusAll || !student ? [...Array(n).keys()] : shown, pos, zoom);
     return { actions: acts };
   }
 
@@ -136,22 +141,40 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     return el("g", { class: `isl-tag ${teamClass(team)}`, "aria-hidden": "true" },
       el("rect", { x: f(x - w / 2), y: f(y - 14), width: f(w), height: 26, rx: 13 }), txt(text, x, y + 5, 15));
   }
-  function bubble(x, top, act) {
-    const s = act.kind === "none" ? "" : act.kind === "light" ? `불빛 ${act.have} / ${act.cost}` : `${act.have} / ${act.cost}`;
-    if (!s) return el("g");
-    const w = Math.max(70, s.length * 13 + 26);
-    return el("g", { class: "isl-bubble", "aria-hidden": "true" },
-      el("rect", { x: f(x - w / 2), y: f(top - 66), width: f(w), height: 36, rx: 18 }),
-      el("polygon", { points: `${f(x - 8)},${f(top - 31)} ${f(x + 8)},${f(top - 31)} ${f(x)},${f(top - 21)}` }),
-      txt(s, x, top - 42, 19));
+  function prog(n, x, y, rival = null) {
+    return el("g", { class: `isl-prog${rival === null ? "" : ` isl-prog--rival ${teamClass(rival)}`}`, "aria-hidden": "true" },
+      el("circle", { cx: f(x), cy: f(y), r: 13 }), txt(`${n}`, x, y + 5, 14));
+  }
+  function bubble(x, top, act, rivals = [], nameOf = (t) => `${t + 1}모둠`) {
+    const s = act.kind === "none" ? "" : act.kind === "light" ? `불빛 ${act.have} / ${act.cost}` : `${rivals.length ? "우리 " : ""}${act.have} / ${act.cost}`;
+    const g = el("g", { class: "isl-bubble", "aria-hidden": "true" });
+    if (s) {
+      const w = Math.max(70, s.length * 13 + 26);
+      g.append(el("rect", { x: f(x - w / 2), y: f(top - 66), width: f(w), height: 36, rx: 18 }),
+        el("polygon", { points: `${f(x - 8)},${f(top - 31)} ${f(x + 8)},${f(top - 31)} ${f(x)},${f(top - 21)}` }),
+        txt(s, x, top - 42, 19));
+    }
+    // 같이 노리는 모둠: 말풍선 위에 그 모둠 색 이름표("구름 모둠 2")
+    let y = s ? top - 100 : top - 66;
+    rivals.slice(0, 3).forEach(([t, n]) => {
+      const label = `${nameOf(t)} ${n}`, w = Math.max(60, label.length * 12 + 22);
+      g.append(el("g", { class: `isl-tag ${teamClass(t)}` }, el("rect", { x: f(x - w / 2), y: f(y), width: f(w), height: 28, rx: 14 }), txt(label, x, y + 20, 15)));
+      y -= 32;
+    });
+    return g;
   }
 
-  function fit(ids, pos) {
+  function fit(ids, pos, zoom = 1) {
     if (!ids.length) return;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const i of ids) { const p = pos[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
     const padX = W * 0.8, padTop = S * 2.2, padBot = S * 1.1;
-    svg.setAttribute("viewBox", `${f(x0 - padX)} ${f(y0 - padTop)} ${f(x1 - x0 + padX * 2)} ${f(y1 - y0 + padTop + padBot)}`);
+    let vx = x0 - padX, vy = y0 - padTop, vw = x1 - x0 + padX * 2, vh = y1 - y0 + padTop + padBot;
+    if (zoom > 1) {   // 가운데는 그대로, 더 멀리서 보기
+      const z = Math.min(zoom, 3);
+      vx -= (vw * (z - 1)) / 2; vy -= (vh * (z - 1)) / 2; vw *= z; vh *= z;
+    }
+    svg.setAttribute("viewBox", `${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}`);
   }
 
   return { draw, destroy: () => svg.remove() };

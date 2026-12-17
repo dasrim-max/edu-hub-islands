@@ -168,8 +168,9 @@ test("DB 줄 ↔ 칸 상태, 학생에게는 우리 팀 것만", () => {
   assert.equal(st.length, 5);
   assert.equal(st[0].o, -1);
   const now = Date.parse("2026-12-17T00:00:10.000Z");
-  assert.deepEqual(viewFor(st, 0, now)[3], [1, 5, 2, 1, 0, 20]);
-  assert.deepEqual(viewFor(st, 1, now)[3], [1, 5, 3, 0, 1, 20]);
+  assert.deepEqual(viewFor(st, 0, now)[3], [1, 5, 2, 1, 0, 20, { "1": 3 }]);   // 일곱째 = 다른 모둠이 모은 정답
+  assert.deepEqual(viewFor(st, 1, now)[3], [1, 5, 3, 0, 1, 20, { "0": 2 }]);
+  assert.equal(viewFor(st, 0, now)[0].length, 6);   // 다른 모둠 정답이 없으면 여섯 값 그대로
   assert.equal(tileArg(3, 5), 3);
   assert.equal(tileArg(5, 5), null);
   assert.equal(tileArg("3", 5), null);
@@ -180,7 +181,7 @@ test("DB 줄 ↔ 칸 상태, 학생에게는 우리 팀 것만", () => {
 import * as T from "../../../site/js/turn-core.js";
 
 test("차례 경기: 설정 검사·차례 순서·시계·끝", () => {
-  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 0, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4 });
+  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 0, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4, size: "m" });
   assert.deepEqual(T.normTurnCfg({ groups: 2, names: ["  햇살 모둠", "아주아주긴이름이에요", "남는 이름"] }).names, ["햇살", "아주아주긴이"]);
   const g = T.newGame({ groups: 2, sec: 20, rounds: 3 }, 42);
   assert.ok(T.validGame(g));
@@ -257,4 +258,22 @@ test("판: 가장 큰 섬은 가운데(산꼭대기), 모둠 항구는 가장자
       assert.ok(m.homes.every((x) => g.nb[x].every((y) => !m.homes.includes(y))));
     }
   }
+});
+
+test("차례 경기 지도 크기: 작게 < 보통 < 넓게 < 아주 넓게, 기본값은 보통, 이상한 값도 보통", () => {
+  const cells = T.MAP_SIZES.map((s) => T.mapCells(T.normTurnCfg({ groups: 4, size: s.id })));
+  for (let i = 1; i < cells.length; i++) assert.ok(cells[i] > cells[i - 1], `${cells}`);
+  assert.equal(T.normTurnCfg({}).size, "m");
+  assert.equal(T.normTurnCfg({ size: "huge" }).size, "m");
+  for (const s of T.MAP_SIZES) {
+    const g = T.newGame({ groups: 6, size: s.id }, 7);
+    assert.equal(g.map.k.length, T.mapCells(g.cfg));
+    assert.equal(g.map.homes.length, 6);
+    assert.ok(T.validGame(g));
+  }
+  // 저장해 둔 예전 경기(크기 없음)도 이어서 할 수 있어요
+  const old = T.newGame({ groups: 3 }, 3); delete old.cfg.size;
+  assert.ok(T.validGame(old));
+  // 서버 쪽 기본 지도는 그대로(grow 없음 = 예전과 같은 지도)
+  assert.deepEqual(R.generateMap({ teams: 4, seed: 5 }), R.generateMap({ teams: 4, seed: 5, grow: 0 }));
 });

@@ -109,7 +109,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
 
   function redraw() {
     if (!map || !last?.tiles) return;
-    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), teams: last.homes?.length ?? map.homes.length });
+    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)) });
     actions = r.actions;
     showTarget();
   }

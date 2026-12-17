@@ -27,8 +27,14 @@ export function tilesFromRows(rows: TileRow[], n: number): Tile[] {
  * 학생에게 보낼 판: 칸마다 [주인, 불빛, 우리가 모은 정답, 우리 항로(0/1), 우리가 걷은 안개(0/1), 보호 남은 초].
  * 다른 팀이 모은 정답·항로·안개는 보내지 않는다(우리 팀이 알 수 있는 것만).
  */
-export function viewFor(st: Tile[], team: number, now: number): number[][] {
-  return st.map((t) => [t.o, t.l, t.p[String(team)] ?? 0, t.rt.includes(team) ? 1 : 0, t.sn.includes(team) ? 1 : 0, t.g > now ? Math.ceil((t.g - now) / 1000) : 0]);
+export function viewFor(st: Tile[], team: number, now: number): (number | Record<string, number>)[][] {
+  return st.map((t) => {
+    const row: (number | Record<string, number>)[] = [t.o, t.l, t.p[String(team)] ?? 0, t.rt.includes(team) ? 1 : 0, t.sn.includes(team) ? 1 : 0, t.g > now ? Math.ceil((t.g - now) / 1000) : 0];
+    // 다른 모둠이 이 칸에 모은 정답(있을 때만 일곱째 값): 같은 섬 칸을 노리는 모둠을 화면에 보여 주려고
+    const rv = Object.fromEntries(Object.entries(t.p).filter(([k, v]) => k !== String(team) && v > 0));
+    if (Object.keys(rv).length) row.push(rv);
+    return row;
+  });
 }
 
 /** 학생이 낸 칸 번호: 판 안의 정수만 */
