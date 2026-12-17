@@ -289,9 +289,44 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 }
 .isl-app:has(.isl-tv--fit) { padding-bottom: 12px; }
 /* 정식판 첫 화면: 체험판과 같은 두 칸(왼쪽 경기 목록, 오른쪽 바다 그림 + 하는 방법) */
-.isl-app:has(> .isl-turn__setup) { max-width: 1800px; padding-bottom: 16px; }
+.isl-app:has(> .isl-home3) { max-width: 1900px; padding-bottom: 16px; }
 .isl-home__list { display: grid; gap: 10px; }
 .isl-home__way { display: grid; gap: 4px; }
 .isl-home__way b { font-size: 16px; }
 .isl-home__way span { font-size: 14px; color: var(--ss-mut); }
 .isl-home__way .ss-btn { justify-self: start; }
+/* 반별 경기: 학년 코드, 우리 반 학생 */
+.isl-classcode { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+.isl-classcode__v { font: 400 40px/1.1 var(--as-fh, var(--ss-font-display)); letter-spacing: .12em; }
+.isl-code-in { font-size: 28px; letter-spacing: .2em; text-transform: uppercase; text-align: center; }
+.isl-myclass { display: grid; gap: 4px; }
+.isl-myclass__row { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+.isl-myclass__n { font-variant-numeric: tabular-nums; color: var(--ss-mut); }
+/* 정식판 첫 화면 세 칸: 설정 | 만든 경기 | 그림 */
+.isl-home3 { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr) minmax(0, .8fr); gap: 24px; align-items: stretch;
+  min-height: calc(100vh - 40px); min-height: calc(100dvh - 40px); }
+.isl-home__set, .isl-home__mid { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.isl-home__set .isl-form { gap: 10px; }
+.isl-home__set .isl-field { gap: 6px; }
+.isl-home__set .isl-radios { gap: 6px; }
+.isl-home__set .isl-radio { padding: 6px 10px; }
+.isl-home__set .isl-radio small { font-size: 13px; }
+.isl-home__set .isl-seg__b span { min-height: 40px; padding: 0 14px; }
+.isl-home__lv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.isl-home__make { justify-self: start; min-height: 52px; padding: 0 28px; font-size: 20px; }
+.isl-home__open { display: grid; gap: 12px; }
+.isl-home__game { display: grid; gap: 8px; justify-items: start; padding: 20px; box-shadow: var(--as-sh, var(--ap-shadow)); }
+.isl-home__name { font: 400 30px/1.25 var(--as-fh, var(--ss-font-display)); }
+.isl-home__code { display: flex; align-items: baseline; gap: 10px; }
+.isl-home__code b { font: 400 32px/1.1 var(--as-fh, var(--ss-font-display)); letter-spacing: .12em; }
+.isl-home__go { min-height: 56px; padding: 0 32px; font-size: 22px; }
+.isl-home__none { padding: 12px 0; }
+.isl-home__done { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.isl-home__art { border-radius: var(--as-rad, 18px); }
+@media (max-width: 1280px) { .isl-home3 { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); } .isl-home__art { display: none; } }
+@media (max-width: 860px) { .isl-home3 { grid-template-columns: minmax(0, 1fr); min-height: 0; } .isl-home__lv { grid-template-columns: minmax(0, 1fr); } }
+.isl-home__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 999px; background: var(--as-card, var(--ap-card)); }
+.isl-home__set .isl-home__tabs .isl-seg__b span { display: flex; min-height: 48px; font-size: 18px; justify-content: center; }
+.isl-home__hint { min-height: 2.6em; }
+/* 왼쪽 위 앱 이름표 자리를 비워요(이름표 아래에서 시작) */
+html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { padding-top: calc(var(--isl-menu-h) + 4px); }

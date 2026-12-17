@@ -17,6 +17,7 @@ export const MODES = [
   { id: "solo", label: "개인 경기", hint: "한 명이 한 기기로, 저마다 항구 하나에서 시작해요. 순위에 학생 이름표가 보여요." },
   { id: "random", label: "랜덤 모둠경기", hint: "모둠 수만 정하면 들어온 학생을 모둠에 고르게 나눠요. 모둠 점수만 보여요." },
   { id: "pick", label: "모둠경기 (선생님이 모둠 정하기)", hint: "학생 명단에서 모둠을 직접 짜요. 정하지 않은 학생은 사람이 적은 모둠으로 가요. 모둠 점수만 보여요." },
+  { id: "class", label: "반별 경기", hint: "같은 학교 여러 반이 한 바다에서 동시에 겨뤄요. 학년 코드를 다른 반 선생님께 알려 주면 그 반이 들어와요. 반 인원에 맞춰 정답 수를 조절해요." },
 ];
 export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
 export const MINUTES = [3, 5, 10, 15, 20];

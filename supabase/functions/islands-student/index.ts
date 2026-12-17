@@ -7,9 +7,10 @@
 //   answer   지금 문제에 답하기 { qn, answer, tile } → 맞으면 고른 칸에 정답 하나를 더한다. 돌려주는 값은 state + result
 // 채점은 서버에서만 한다(정답은 학생에게 보내지 않음). 같은 칸을 여럿이 동시에 채우면 ver 로 차례를 지킨다.
 // 학생 id 로만 기록한다(실명·별명을 복사해 두지 않음). 개인 경기 순위에만 번호·별명을 붙여 보낸다(학생 화면은 labelFor 로 보여 줌).
+// 반별 경기(class): 학생 팀 = 초대한 선생님 반(islands_classes). 팀 이름은 반 이름(labels), 칸마다 정답 수는 반 인원에 맞춤(mult, rules.classMult).
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
-import { actionFor, hit, ranking, scores, teamView } from "./rules.js";
+import { actionFor, classMult, hit, ranking, scores, teamView } from "./rules.js";
 import { isRight, makeQuestion, normPack } from "./problems.js";
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
@@ -30,24 +31,42 @@ Deno.serve(async (req: Request) => {
   if (!ACTIONS.includes(action)) return json(req, { error: "bad_request" }, 400);
   const fail = (status: number, error: string, message: string) => json(req, { error, message }, status);
 
+  // 반별 경기: 이 선생님 반이 들어간 다른 선생님의 경기도 이 선생님 경기처럼
+  const { data: joinedRows } = await admin.from("islands_classes").select("match_id").eq("teacher_id", s.teacher_id);
+  const joined = (joinedRows ?? []).map((x: Any) => String(x.match_id)).filter(isUuid);
+
   if (action === "matches") {
     const { data } = await admin.from("islands_matches").select("id, mode, groups, status, created_at")
-      .eq("teacher_id", s.teacher_id).neq("status", "ended").order("created_at", { ascending: false }).limit(5);
+      .or(`teacher_id.eq.${s.teacher_id}${joined.length ? `,id.in.(${joined.join(",")})` : ""}`)
+      .neq("status", "ended").order("created_at", { ascending: false }).limit(5);
     return json(req, { ok: true, matches: data ?? [] });
   }
 
   const matchId = content_id === APP_ENTRY_ID ? b.match_id : content_id;
   if (!isUuid(matchId)) return json(req, { error: "bad_request" }, 400);
-  // 이 학생의 선생님 경기만(다른 선생님 경기 번호를 넣어도 찾지 못한다)
-  const { data: match } = await admin.from("islands_matches").select(M_COLS).eq("id", matchId).eq("teacher_id", s.teacher_id).maybeSingle();
-  if (!match) return fail(404, "not_found", "경기를 찾지 못했어요. 선생님께 확인해 주세요.");
+  // 이 학생의 선생님 경기만(다른 선생님 경기 번호를 넣어도 찾지 못한다). 반별 경기는 선생님 반이 들어간 경기도
+  const { data: found } = await admin.from("islands_matches").select(M_COLS).eq("id", matchId).maybeSingle();
+  if (!found || !(found.teacher_id === s.teacher_id || (found.mode === "class" && joined.includes(found.id)))) {
+    return fail(404, "not_found", "경기를 찾지 못했어요. 선생님께 확인해 주세요.");
+  }
+  const match = found;
+  const isClass = match.mode === "class";
+  // 반별 경기: 반 이름(팀 번호 순서)
+  let labels: string[] = [];
+  if (isClass) {
+    const { data: cls } = await admin.from("islands_classes").select("team, label").eq("match_id", match.id).order("team");
+    (cls ?? []).forEach((c: Any) => { labels[c.team] = String(c.label); });
+    labels = Array.from(labels, (x, i) => x ?? `학급 ${i + 1}`);
+  }
+  const teamLabel = (t: number) => (isClass ? labels[t] ?? `학급 ${t + 1}` : GROUP(t));
   const me = s.student_id;
 
   // 참가: 처음이면 팀을 정한다(경기를 잠그고 한 번만)
   let player: Any;
   {
-    const { data, error } = await admin.rpc("islands_join", { p_match: match.id, p_student: me });
+    const { data, error } = await admin.rpc("islands_join", isClass ? { p_match: match.id, p_student: me, p_teacher: s.teacher_id } : { p_match: match.id, p_student: me });
     if (error) {
+      if (/not_class/.test(error.message)) return fail(404, "not_found", "우리 반이 이 경기에 들어 있지 않아요. 선생님께 확인해 주세요.");
       if (/full/.test(error.message)) return fail(409, "full", "항구 자리가 다 찼어요. 선생님께 말해 주세요.");
       if (/ended/.test(error.message)) return json(req, { ok: true, status: "ended", joined: false, mode: match.mode });
       return fail(500, "server_error", "경기에 들어가지 못했어요. 다시 해 주세요.");
@@ -65,9 +84,9 @@ Deno.serve(async (req: Request) => {
   /** 지금 상태(state·answer 가 함께 씀) */
   async function state(extra: Record<string, unknown> = {}) {
     const st = status();
-    const base = { ok: true, status: st, mode: match.mode, groups: match.groups, names: match.mode === "solo" ? [] : (match.names ?? []), now: now(), ends_at: match.ends_at, minutes: match.minutes, ...extra };
+    const base = { ok: true, status: st, mode: match.mode, groups: match.groups, names: match.mode === "solo" || isClass ? [] : (match.names ?? []), labels: isClass ? labels : undefined, now: now(), ends_at: match.ends_at, minutes: match.minutes, ...extra };
     const team = player.team as number;
-    const meInfo = { team, label: match.mode === "solo" ? null : GROUP(team), correct: player.correct, wrong: player.wrong, streak: player.streak };
+    const meInfo = { team, label: match.mode === "solo" ? null : teamLabel(team), correct: player.correct, wrong: player.wrong, streak: player.streak };
     if (st === "lobby") {
       const { count } = await admin.from("islands_players").select("student_id", { count: "exact", head: true }).eq("match_id", match.id);
       return { ...base, me: meInfo, players: count ?? 0 };
@@ -86,9 +105,11 @@ Deno.serve(async (req: Request) => {
     const list = ranking(scores(mp, tiles, teamCount), correct).map((x: Any, i: number) => {
       const t = (teams ?? [])[x.team] as Any;
       return { rank: i + 1, team: x.team, score: x.score, tiles: x.tiles, owners: x.owners, correct: correct[x.team] ?? 0,
-        label: match.mode === "solo" ? null : GROUP(x.team), student: match.mode === "solo" ? (t?.student ?? null) : null };
+        label: match.mode === "solo" ? null : teamLabel(x.team), student: match.mode === "solo" ? (t?.student ?? null) : null };
     });
-    return { ...base, me: meInfo, question: st === "running" && player.q ? { n: player.qn, t: player.q.t } : null,
+    const counts: number[] = [];
+    (pls ?? []).forEach((p: Any) => { counts[p.team] = (counts[p.team] ?? 0) + 1; });
+    return { ...base, me: meInfo, mult: isClass ? classMult(counts, team) : 1, question: st === "running" && player.q ? { n: player.qn, t: player.q.t } : null,
       map: b.have_map ? undefined : mp, tiles: viewFor(tiles, team, now()), homes: (teams ?? []).map((t: Any) => t.home), ranking: list };
   }
 
@@ -147,9 +168,16 @@ Deno.serve(async (req: Request) => {
       const vers = new Map((rows ?? []).map((x: Any) => [x.idx, x.ver]));
       const team = player.team as number;
       const view = teamView(m, st, team);
+      let mult = 1;
+      if (isClass) {   // 반 인원에 맞춘 정답 수
+        const { data: pls } = await admin.from("islands_players").select("team").eq("match_id", match.id);
+        const counts: number[] = [];
+        (pls ?? []).forEach((p: Any) => { counts[p.team] = (counts[p.team] ?? 0) + 1; });
+        mult = classMult(counts, team);
+      }
       for (let tries = 0; tries < 4; tries++) {
         const t = now();
-        const act = actionFor(m, st, team, tile, t, view);
+        const act = actionFor(m, st, team, tile, t, view, mult);
         if (act.kind === "none") { Object.assign(result, { applied: false, why: act.why }); break; }
         const out = hit(m, st[tile], team, act, tile, t);
         const ver = vers.get(tile) ?? 0;

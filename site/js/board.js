@@ -103,15 +103,15 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
    * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), boxes(미스터리 상자 칸, 차례 경기), extend(한 칸 더), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
    * 돌려주는 값: { actions: 칸마다 할 수 있는 일(학생 화면) }
    */
-  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false, reveal = null }) {
+  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false, reveal = null, mult = 1 }) {
     const { g, pos, order } = geometry(map.R);
     const n = g.cells.length;
     const student = team !== null && team !== undefined;
     const view = student ? (extend ? widenReach(teamView(map, st, team)) : teamView(map, st, team)) : null;
     const seen = !student && reveal ? seenByAny(map, st, reveal) : null;   // 교사: 찾아낸 곳만
     const boxSet = new Set(boxes);
-    const acts = student ? st.map((_, i) => actionFor(map, st, team, i, now, view)) : null;
-    const key = JSON.stringify([map.seed, map.R, zoom, boxes, extend, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind), seen ? seen.join("") : ""]);
+    const acts = student ? st.map((_, i) => actionFor(map, st, team, i, now, view, mult)) : null;   // mult: 반별 경기 정답 수 맞추기
+    const key = JSON.stringify([map.seed, map.R, zoom, mult, boxes, extend, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind), seen ? seen.join("") : ""]);
     if (key === lastKey) return { actions: acts };
     lastKey = key;
     lastTeams = teams;

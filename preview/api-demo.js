@@ -1,7 +1,7 @@
 // 가짜 서버(브라우저 저장소 localStorage): 교사 api-teacher.js·학생 api-student.js 와 같은 모양. 배포하지 않아요(site/ 밖).
 // 같은 브라우저에서 교사 화면 탭과 학생 화면 탭이 같은 데이터를 봐요. 규칙·문제는 실제와 같은 site/js/rules.js·problems.js 를 써요.
 // 서버 함수(supabase/functions/islands-student/index.ts)와 DB 함수(islands_start·islands_join)가 하는 일을 흉내 내요.
-import { actionFor, emptyTile, hit, ranking, scores, teamView } from "../site/js/rules.js";
+import { actionFor, classMult, emptyTile, hit, ranking, scores, teamView } from "../site/js/rules.js";
 import { isRight, makeQuestion, normPack } from "../site/js/problems.js";
 
 const KEY = "isl-demo-v1";
@@ -11,9 +11,11 @@ export const STUDENTS = NICK.map((nickname, i) => ({ id: `stu-${i + 1}`, grade: 
 const stuOf = (id) => STUDENTS.find((s) => s.id === id) || null;
 export const nameOf = (s) => (s ? `${s.number}번 · ${s.nickname}` : "이름 없음");
 
-const seed = () => ({ matches: [], players: [], teams: [], tiles: [] });
+const seed = () => ({ matches: [], players: [], teams: [], tiles: [], classes: [] });
+export const ME = "teacher-me";   // 이 화면의 선생님(반별 경기: 다른 반은 가짜 선생님)
 let db = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } })();
 const sync = () => { try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch { /* 첫 사용 */ } };
+const classesOf = (id) => (db.classes ||= []).filter((c) => c.match_id === id).sort((a, b) => a.team - b.team);
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 export const reset = () => { localStorage.removeItem(KEY); db = seed(); save(); };
 const delay = () => new Promise((r) => setTimeout(r, 40));
@@ -26,6 +28,7 @@ const withStu = (p) => ({ ...p, student: stuOf(p.student_id) });
 const timeUp = (m) => m.status === "running" && Date.parse(m.ends_at) <= Date.now();
 
 export const teacher = {
+  uid: ME,
   async listMatches() {
     sync(); await delay();
     return db.matches.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map((m) => {
@@ -37,8 +40,11 @@ export const teacher = {
   async createMatch({ mode, groups, pack, minutes, names = [] }) {
     sync();
     if (db.matches.some((m) => m.status !== "ended")) fail("이미 열린 경기가 있어요.", "23505");
-    const m = { id: uid(), mode, groups: mode === "solo" ? null : groups, names: mode === "solo" ? [] : names, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null };
-    db.matches.push(m); save(); return m;
+    const cls = mode === "class";
+    const m = { id: uid(), teacher_id: ME, code: cls ? "K7M2QX" : null, mode, groups: mode === "solo" || cls ? null : groups, names: mode === "solo" || cls ? [] : names, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null };
+    db.matches.push(m);
+    if (cls) (db.classes ||= []).push({ match_id: m.id, team: 0, label: "2학년 3반", teacher_id: ME });
+    save(); return m;
   },
   async deleteMatch(id) { sync(); for (const k of ["players", "teams", "tiles"]) db[k] = db[k].filter((x) => x.match_id !== id); db.matches = db.matches.filter((m) => m.id !== id); save(); },
   async endMatch(id) { sync(); const m = matchOf(id); if (m && m.status !== "ended") { m.status = "ended"; m.ended_at = new Date().toISOString(); save(); } },
@@ -48,7 +54,8 @@ export const teacher = {
     if (m.status !== "lobby") fail("이미 시작한 경기예요.");
     const ps = db.players.filter((p) => p.match_id === id);
     if (m.mode === "solo" && !ps.length) fail("아직 들어온 학생이 없어요.");
-    const teams = m.mode === "solo" ? Math.max(...ps.map((p) => p.team)) + 1 : m.groups;
+    if (m.mode === "class" && classesOf(id).length < 2) fail("반이 두 개 이상 들어와야 시작할 수 있어요");
+    const teams = m.mode === "solo" ? Math.max(...ps.map((p) => p.team)) + 1 : m.mode === "class" ? classesOf(id).length : m.groups;
     map.k.forEach((_, idx) => db.tiles.push({ match_id: id, idx, ...emptyTile(), g: null, ver: 0 }));
     for (let t = 0; t < teams; t++) db.teams.push({ match_id: id, idx: t, home: map.homes[t], student_id: m.mode === "solo" ? ps.find((p) => p.team === t)?.student_id ?? null : null });
     Object.assign(m, { map, status: "running", started_at: new Date().toISOString(), ends_at: new Date(Date.now() + m.minutes * 60000).toISOString() });
@@ -57,7 +64,11 @@ export const teacher = {
   async setNames(id, names) { sync(); matchOf(id).names = names; save(); },
   async setAssign(id, assign) { sync(); matchOf(id).assign = assign; save(); },
   async setTeam(id, sid, team) { sync(); db.players.find((p) => p.match_id === id && p.student_id === sid).team = team; save(); },
-  async loadPlayers(id) { sync(); await delay(); return db.players.filter((p) => p.match_id === id).map(withStu); },
+  async loadPlayers(id) { sync(); await delay(); return db.players.filter((p) => p.match_id === id && (matchOf(id)?.mode !== "class" || p.team === 0)).map(withStu); },   // 반별: 우리 반만
+  async loadClasses(id) { sync(); await delay(); return classesOf(id); },
+  async teamTotals(id) { sync(); await delay(); return classesOf(id).map((c) => { const ps = db.players.filter((p) => p.match_id === id && p.team === c.team); return { team: c.team, players: ps.length, correct: ps.reduce((a, p) => a + p.correct, 0) }; }); },
+  async joinClass() { fail("시안에서는 다른 선생님 반으로 들어가기를 해 볼 수 없어요(__demo.fakeClasses 로 다른 반을 넣어요)"); },
+  async leaveClass(id) { sync(); db.classes = (db.classes || []).filter((c) => !(c.match_id === id && c.teacher_id === ME)); save(); },
   async loadBoard(id) { sync(); await delay(); return { tiles: tilesOf(id), teams: db.teams.filter((t) => t.match_id === id).sort((a, b) => a.idx - b.idx).map((t) => ({ ...t, student: stuOf(t.student_id) })) }; },
   async listStudents() { await delay(); return STUDENTS; },
 };
@@ -75,6 +86,10 @@ function join(m, sid) {
       if (team >= m.map.homes.length) fail("full");
       db.teams.push({ match_id: m.id, idx: team, home: m.map.homes[team], student_id: sid });
     }
+  } else if (m.mode === "class") {
+    const n = classesOf(m.id).length || 1;
+    team = (Number(String(sid).replace(/\D/g, "")) || 0) % n;   // 시안: 학생을 반마다 나눠요(1번 학생이 우리 반)
+    if (sid === "stu-1") team = 0;
   } else {
     const a = m.mode === "pick" ? m.assign?.[sid] : undefined;
     team = Number.isInteger(a) && a < m.groups ? a : [...Array(m.groups).keys()].sort((x, y) => ps.filter((q) => q.team === x).length - ps.filter((q) => q.team === y).length || x - y)[0];
@@ -96,7 +111,8 @@ function applyHit(m, team, tile) {
 
 function stateFor(m, p, haveMap, extra = {}) {
   const status = timeUp(m) ? "ended" : m.status;
-  const base = { ok: true, status, mode: m.mode, groups: m.groups, names: m.names ?? [], now: Date.now(), ends_at: m.ends_at, minutes: m.minutes, ...extra };
+  const labels = m.mode === "class" ? classesOf(m.id).map((c) => c.label) : undefined;
+  const base = { ok: true, status, mode: m.mode, groups: m.groups, names: m.names ?? [], labels, mult: m.mode === "class" ? classMult(classesOf(m.id).map((c) => db.players.filter((x) => x.match_id === m.id && x.team === c.team).length), p.team) : 1, now: Date.now(), ends_at: m.ends_at, minutes: m.minutes, ...extra };
   const me = { team: p.team, label: m.mode === "solo" ? null : `${p.team + 1}모둠`, correct: p.correct, wrong: p.wrong, streak: p.streak };
   if (status === "lobby") return { ...base, me, players: db.players.filter((x) => x.match_id === m.id).length };
   const st = stOf(m.id), teams = db.teams.filter((t) => t.match_id === m.id).sort((a, b) => a.idx - b.idx);
@@ -154,6 +170,14 @@ export function createStudentApi({ studentId, matchId }) {
 }
 
 /** 시안용 가짜 학생: n 명이 들어온다 */
+/** 시안: 열린 반별 경기에 다른 반 n 개를 넣어요 */
+export function fakeClasses(n = 2) {
+  sync();
+  const m = db.matches.find((x) => x.status === "lobby" && x.mode === "class");
+  if (!m) return;
+  for (let i = 0; i < n; i++) { const t = classesOf(m.id).length; db.classes.push({ match_id: m.id, team: t, label: `2학년 ${[1, 2, 4, 5, 6, 7, 8][i] ?? t}반`, teacher_id: `teacher-${t}` }); }
+  save();
+}
 export function fakeJoin(n = 6) {
   sync();
   const m = db.matches.find((x) => x.status !== "ended");

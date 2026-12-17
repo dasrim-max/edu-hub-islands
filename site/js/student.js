@@ -62,7 +62,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   }
 
   const now = () => Date.now() + offset;
-  const tn = (t) => teamName(last?.names, t);   // "햇살 모둠"
+  const tn = (t) => (last?.labels?.[t] ? String(last.labels[t]).slice(0, 40) : teamName(last?.names, t));   // "햇살 모둠" · 반별 경기는 "4학년 2반"
   const myTeam = () => last?.me?.team ?? 0;
   const st = () => (last?.tiles ? tilesFromView(last.tiles, myTeam(), Date.now()) : []);
   const teamText = () => (last?.mode === "solo" ? "★ 나" : tn(myTeam()));
@@ -83,7 +83,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   function showLobby(s) {
     screen = "lobby";
     onTitle("기다리는 중");
-    const who = s.mode === "solo" ? `${me.label || "나"} 학생으로 들어왔어요` : `우리 모둠은 ${tn(s.me?.team ?? 0)}이에요`;
+    const who = s.mode === "solo" ? `${me.label || "나"} 학생으로 들어왔어요` : s.mode === "class" ? `우리 반 ${tn(s.me?.team ?? 0)} 팀이에요. 다른 반과 겨뤄요` : `우리 모둠은 ${tn(s.me?.team ?? 0)}이에요`;
     fill(root, h("section", { class: "isl-stu__wait" },
       h("p", { class: "isl-stu__big", text: "곧 바다가 열려요" }),
       h("p", { class: "isl-stu__team" }, s.mode === "solo" ? null : h("span", { class: `isl-stu__dot ${teamClass(s.me?.team ?? 0)}`, "aria-hidden": "true" }), h("span", { text: who })),
@@ -109,7 +109,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
 
   function redraw() {
     if (!map || !last?.tiles) return;
-    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)) });
+    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)), mult: Number(last?.mult) > 0 ? Number(last.mult) : 1 });
     actions = r.actions;
     showTarget();
   }

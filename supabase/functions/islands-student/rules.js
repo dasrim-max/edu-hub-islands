@@ -172,7 +172,23 @@ export function widenReach(view) {
  * 팀이 이 칸을 누르면 할 수 있는 일. view 는 teamView 결과(여러 번 부를 때 한 번만 만들려고).
  * → { kind: "fog"|"route"|"flag"|"capture"|"light", cost, have } 또는 { kind: "none", why }
  */
-export function actionFor(map, st, team, idx, now, view = teamView(map, st, team)) {
+export function actionFor(map, st, team, idx, now, view = teamView(map, st, team), mult = 1) {
+  const act = actionBase(map, st, team, idx, now, view);
+  if (mult === 1 || !(mult > 0) || act.kind === "none" || act.kind === "light") return act;
+  return { ...act, cost: Math.max(1, Math.round(act.cost * mult)) };   // 반별 경기: 반 인원에 맞춘 정답 수
+}
+/**
+ * 반별 경기 정답 수 맞추기: 우리 반 참가 수 ÷ 참가한 반들의 평균 참가 수(0.5~2). 참가한 학생이 없으면 1.
+ * counts[팀] = 그 반에서 들어온 학생 수. 많은 반은 칸마다 정답이 조금 더, 적은 반은 조금 덜 든다.
+ */
+export function classMult(counts, team) {
+  const list = (counts || []).filter((n) => n > 0);
+  const mine = counts?.[team] || 0;
+  if (!mine || !list.length) return 1;
+  const avg = list.reduce((a, b) => a + b, 0) / list.length;
+  return Math.min(2, Math.max(0.5, Math.round((mine / avg) * 100) / 100));
+}
+function actionBase(map, st, team, idx, now, view) {
   const t = st[idx], kind = map.k[idx];
   if (t === undefined || kind === undefined) return { kind: "none", why: "판 밖이에요." };
   const have = t.p[team] || 0;

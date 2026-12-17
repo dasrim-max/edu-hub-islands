@@ -1,4 +1,4 @@
-// 교사 첫 화면: 경기 목록 + 새 경기 만들기. 열린(대기·진행 중) 경기는 맨 위에 크게, 끝난 경기는 아래에.
+// 교사 첫 화면(세 칸): 왼쪽 경기 설정, 가운데 만든 경기(이름·시작 단추)와 지난 경기, 오른쪽 바다 그림.
 // 교사마다 열린 경기는 하나만(학생이 "앱 전체"로 들어오면 그 경기로 가요).
 import { h, fill, MODES, MINUTES, modeOf, when, friendly, fillNames, teamName } from "./common.js";
 import { OPS, LEVELS, DEFAULT_PACK, normPack, packLabel } from "./problems.js";
@@ -7,118 +7,145 @@ import { local } from "/shared/local.js";
 
 const store = local("islands");
 
-export async function mountList({ root, api, onOpen, openNew = false, preset = null }) {
-  const head = h("header", { class: "isl-head" },
-    h("div", { class: "isl-head__tools" }, h("span", { class: "isl-head__sp" }),
-      h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "+ 새 경기", onclick: () => create() })),
-    h("h1", { class: "isl-title", text: "우리 반 경기" }),
-    h("p", { class: "isl-desc", text: "정답을 모아 안개 바다를 걷고 섬을 차지해요. 경기 방식과 문제를 고르고, 학생을 초대한 뒤 시작해요." }));
-  const listEl = h("div", { class: "isl-list", "aria-live": "polite" });
-  // 체험판과 같은 모양: 왼쪽 = 경기 목록, 오른쪽 = 바다 그림 위에 "하는 방법" 카드
-  const pick = (mode) => h("button", { class: "ss-btn ss-btn--main ss-btn--sm", type: "button", text: "경기 열기", onclick: () => create({ ...(store.get("last", null) || {}), mode }) });
-  const way = (title, text, btn) => h("li", { class: "isl-home__way" }, h("b", { text: title }), h("span", { text }), btn);
-  const hero = h("div", { class: "isl-turn__hero" },
-    h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero.svg", import.meta.url).href, alt: "", "aria-hidden": "true", decoding: "async" }),
-    h("aside", { class: "isl-box isl-turn__join isl-home__ways", "aria-label": "하는 방법" },
-      h("p", { class: "isl-sub", text: "참여 방식을 골라요" }),
-      h("p", { class: "isl-hint", text: "선생님이 경기를 열고, 학생은 각자 태블릿으로 들어와요. 교사 화면에 바다 전체와 섬별 현황이 보여요." }),
-      h("ul", { class: "isl-home__list" },
-        way("개인별", "학생 한 명이 한 팀. 저마다 항구에서 시작해 섬을 차지해요.", pick("solo")),
-        way("모둠별", "모둠이 한 팀(랜덤 모둠 또는 선생님이 모둠 정하기). 모둠 점수만 보여요.", pick("random")),
-        way("반별", "학년 여러 반이 같은 바다에서 동시에 겨뤄요. 반 인원에 맞춰 필요한 정답 수를 조절해요.",
-          h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "준비 중", disabled: true })))));
-  root.replaceChildren(h("div", { class: "isl-turn__setup" }, h("div", { class: "isl-turn__left" }, head, listEl), hero));
+export async function mountList({ root, api, onOpen, preset = null }) {
+  // 세 칸: 왼쪽 = 경기 설정, 가운데 = 만든 경기(이름·시작 단추)와 지난 경기, 오른쪽 = 바다 그림
+  const setEl = h("section", { class: "isl-home__set", "aria-label": "경기 설정" });
+  const midEl = h("section", { class: "isl-home__mid", "aria-live": "polite" }, loadingBox("경기를 불러오는 중이에요"));
+  const hero = h("div", { class: "isl-turn__hero isl-home__art", "aria-hidden": "true" },
+    h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero.svg", import.meta.url).href, alt: "", decoding: "async" }));
+  root.replaceChildren(h("div", { class: "isl-home3" }, setEl, midEl, hero));
   let matches = [];
 
+  // ── 왼쪽: 설정(지난번 고른 값을 이 기기에 기억) ──
+  const saved = preset || store.get("last", null) || {};
+  let mode = MODES.some((x) => x.id === saved.mode) ? saved.mode : "random";
+  let groups = Math.min(8, Math.max(2, Number(saved.groups) || 4));
+  let minutes = MINUTES.includes(Number(saved.minutes)) ? Number(saved.minutes) : 10;
+  const pack = normPack(saved.pack) || DEFAULT_PACK;
+  const seg = (label, list, now, text, set) => h("div", { class: "isl-seg", role: "radiogroup", "aria-label": label }, list.map((v) =>
+    h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-h-${label}`, value: v, checked: v === now, onchange: () => set(v) }), h("span", { text: text(v) }))));
+  // 참여 방식: 맨 위 탭(개인별 · 모둠별 · 반별). 모둠별은 아래에서 랜덤 / 선생님이 정하기
+  const TABS = [{ id: "solo", label: "개인별" }, { id: "group", label: "모둠별" }, { id: "class", label: "반별" }];
+  const tabOf = (m) => (m === "random" || m === "pick" ? "group" : m);
+  let groupWay = mode === "pick" ? "pick" : "random";
+  const modeBox = h("div", { class: "isl-seg isl-home__tabs", role: "radiogroup", "aria-label": "참여 방식" }, TABS.map((x) =>
+    h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-mode", value: x.id, checked: x.id === tabOf(mode),
+      onchange: () => { mode = x.id === "group" ? groupWay : x.id; sync(); } }), h("span", { text: x.label }))));
+  const wayBox = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "모둠 나누기" }, [["random", "랜덤으로 나누기"], ["pick", "선생님이 정하기"]].map(([id, label]) =>
+    h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-way", value: id, checked: id === groupWay,
+      onchange: () => { groupWay = id; mode = id; sync(); } }), h("span", { text: label }))));
+  const modeHint = h("p", { class: "isl-hint isl-home__hint" });
+  const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), seg("모둠 수", [2, 3, 4, 5, 6, 7, 8], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox);
+  const opsBox = h("div", { class: "isl-checks" }, OPS.map((o) =>
+    h("label", { class: "isl-check" }, h("input", { type: "checkbox", value: o.id, checked: pack.ops.includes(o.id) }), h("span", { text: o.label }))));
+  const lvBox = h("div", { class: "isl-radios isl-home__lv" }, LEVELS.map((l) =>
+    h("label", { class: "isl-radio" }, h("input", { type: "checkbox", value: l.id, checked: pack.levels.includes(l.id) }),
+      h("span", {}, h("b", { text: l.label }), h("small", { text: l.hint })))));
+  const err = h("div", { class: "isl-formerr" });
+  const okBtn = h("button", { class: "ss-btn ss-btn--main isl-home__make", type: "button", text: "경기 만들기", onclick: () => create() });
+  const classHint = h("p", { class: "isl-hint", text: "반별 경기는 쌤허브에 소속 학교를 등록한 선생님만 열 수 있어요. 만든 뒤 학년 코드를 같은 학교 선생님께 알려 주세요." });
+  function sync() { groupRow.hidden = mode === "solo" || mode === "class"; classHint.hidden = mode !== "class"; modeHint.textContent = modeOf(mode).hint; }
+  sync();
+  fill(setEl,
+    h("p", { class: "isl-desc", text: "정답을 모아 안개 바다를 걷고 섬을 차지해요. 정하고 경기 만들기를 누르면 가운데에 경기가 생겨요." }),
+    h("div", { class: "isl-form" },
+      modeBox, modeHint, classHint,
+      groupRow,
+      h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
+      h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 시간" }), seg("경기 시간", MINUTES, minutes, (n) => `${n}분`, (n) => { minutes = n; })),
+      err, okBtn));
+
+  // ── 가운데: 만든 경기 + 지난 경기 ──
+  const codeBtn = () => h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "학년 코드로 들어가기", onclick: () => joinByCode() });
   async function load() {
-    fill(listEl, loadingBox("경기를 불러오는 중이에요"));
     try { matches = await api.listMatches(); }
-    catch (e) { fill(listEl, errorBox(e.message || "불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.", load)); return; }
+    catch (e) { fill(midEl, errorBox(e.message || "불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.", load)); return; }
     const open = matches.filter((m) => m.status !== "ended");
     const done = matches.filter((m) => m.status === "ended");
-    if (!matches.length) {
-      fill(listEl, h("div", { class: "isl-empty" }, emptyBox("아직 경기가 없어요", "+ 새 경기 를 눌러 첫 경기를 만들어 보세요."),
-        h("button", { class: "ss-btn ss-btn--main", type: "button", text: "+ 새 경기", onclick: () => create() })));
-      return;
-    }
-    fill(listEl,
-      open.length ? h("section", { class: "isl-sec" }, h("h2", { class: "isl-sub", text: "지금 열린 경기" }), h("ul", { class: "isl-cards" }, open.map(card))) : null,
-      done.length ? h("section", { class: "isl-sec" }, h("h2", { class: "isl-sub", text: "지난 경기" }), h("ul", { class: "isl-cards" }, done.map(card))) : null);
+    fill(midEl,
+      h("h2", { class: "isl-sub", text: "만든 경기" }),
+      open.length ? h("ul", { class: "isl-home__open" }, open.map(bigCard))
+        : h("div", { class: "isl-home__none" }, emptyBox("아직 만든 경기가 없어요", "왼쪽에서 정하고 경기 만들기를 누르면 여기에 경기 이름과 시작 단추가 생겨요.")),
+      h("p", { class: "isl-row isl-home__join" }, h("span", { class: "isl-hint", text: "다른 반이 연 반별 경기에 함께하려면" }), codeBtn()),
+      done.length ? h("h2", { class: "isl-sub", text: "지난 경기" }) : null,
+      done.length ? h("ul", { class: "isl-cards isl-home__done" }, done.map(card)) : null);
   }
-
+  const title = (m, mine) => `${modeOf(m.mode).label}${m.groups ? ` · ${m.groups}모둠` : ""}${m.mode === "class" && !mine ? " · 함께하는 반" : ""}`;
+  /** 만든(열린) 경기: 이름 크게 + 시작 단추 */
+  function bigCard(m) {
+    const mine = !m.teacher_id || m.teacher_id === api.uid;
+    const running = m.status === "running";
+    return h("li", { class: "isl-box isl-home__game" },
+      h("span", { class: `ss-badge ${running ? "ss-badge--live" : "ss-badge--on"}`, text: running ? "진행 중" : "학생 기다리는 중" }),
+      h("p", { class: "isl-home__name", text: title(m, mine) }),
+      m.mode === "class" && m.code ? h("p", { class: "isl-home__code" }, h("span", { class: "isl-hint", text: "학년 코드" }), h("b", { text: m.code })) : null,
+      m.groups && m.names?.length ? h("p", { class: "isl-card__meta", text: Array.from({ length: m.groups }, (_, t) => teamName(m.names, t)).join(" · ") }) : null,
+      h("p", { class: "isl-card__meta", text: `${m.minutes}분 · ${packLabel(m.pack)} · 참가 ${m.players}명` }),
+      h("button", { class: "ss-btn ss-btn--main isl-home__go", type: "button", text: running ? "진행 화면 보기" : "학생 초대하고 시작", onclick: () => onOpen(m.id) }),
+      mine ? h("button", { class: "ss-btn ss-btn--sm ss-btn--ghost", type: "button", text: "지우기", onclick: () => remove(m) }) : null);
+  }
   function card(m) {
-    const badge = m.status === "running" ? h("span", { class: "ss-badge ss-badge--live", text: "진행 중" })
-      : m.status === "lobby" ? h("span", { class: "ss-badge ss-badge--on", text: "학생 기다리는 중" }) : null;
+    const mine = !m.teacher_id || m.teacher_id === api.uid;
     return h("li", { class: "isl-card" },
       h("button", { class: "isl-card__main", type: "button", onclick: () => onOpen(m.id) },
-        h("span", { class: "isl-card__title", text: `${modeOf(m.mode).label}${m.groups ? ` · ${m.groups}모둠` : ""}` }),
-        m.groups && m.names?.length ? h("span", { class: "isl-card__meta", text: Array.from({ length: m.groups }, (_, t) => teamName(m.names, t)).join(" · ") }) : null,
+        h("span", { class: "isl-card__title", text: title(m, mine) }),
         h("span", { class: "isl-card__meta", text: `${when(m.created_at)} · ${m.minutes}분 · ${packLabel(m.pack)}` }),
-        h("span", { class: "isl-card__meta", text: `참가 ${m.players}명 · 맞힌 정답 ${m.correct}개` }),
-        badge),
-      h("span", { class: "isl-card__acts" },
-        h("button", { class: "ss-btn ss-btn--sm ss-btn--danger", type: "button", text: "지우기", "aria-label": `${when(m.created_at)} 경기 지우기`, onclick: () => remove(m) })));
+        h("span", { class: "isl-card__meta", text: `참가 ${m.players}명 · 맞힌 정답 ${m.correct}개` })),
+      mine ? h("span", { class: "isl-card__acts" },
+        h("button", { class: "ss-btn ss-btn--sm ss-btn--danger", type: "button", text: "지우기", "aria-label": `${when(m.created_at)} 경기 지우기`, onclick: () => remove(m) })) : null);
   }
 
   async function remove(m) {
     if (!(await ask({ title: "경기를 지울까요?", text: "이 경기의 지도와 학생 기록이 모두 지워져요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     try { await api.deleteMatch(m.id); load(); }
-    catch (e) { fill(listEl, errorBox(e.message || friendly(e), load)); }
+    catch (e) { fill(midEl, errorBox(e.message || friendly(e), load)); }
   }
 
-  /** 새 경기 창. 지난번 고른 값을 이 기기에 기억해 두어요(local) */
-  async function create(from = preset) {
-    const openOne = matches.find((m) => m.status !== "ended");
-    if (openOne) {
-      const go = await ask({ title: "열린 경기가 있어요", text: "경기는 한 번에 하나만 열 수 있어요. 열린 경기를 끝내고 새 경기를 만들까요?", ok: "끝내고 새로 만들기" });
-      if (!go) return;
-      try { await api.endMatch(openOne.id); }
-      catch (e) { fill(listEl, errorBox(e.message || friendly(e), load)); return; }
+  /** 경기 만들기: 열린 경기는 하나만. 만든 경기는 가운데에(시작은 거기서) */
+  async function create() {
+    fill(err);
+    const p = normPack({ ops: [...opsBox.querySelectorAll("input:checked")].map((x) => x.value), levels: [...lvBox.querySelectorAll("input:checked")].map((x) => Number(x.value)) });
+    if (!p) { fill(err, errorBox("셈(덧셈·뺄셈)과 수준을 하나 이상 골라 주세요.")); return; }
+    const joined = matches.find((m) => m.status !== "ended" && m.teacher_id && m.teacher_id !== api.uid);
+    if (joined) {   // 다른 선생님 반별 경기에 들어가 있으면: 대기 중이면 빠지고, 진행 중이면 끝난 뒤에
+      if (joined.status !== "lobby") { await ask({ title: "반별 경기에 함께하는 중이에요", text: "그 경기가 끝난 뒤에 새 경기를 만들 수 있어요.", ok: "확인" }); return; }
+      if (!(await ask({ title: "반별 경기에 들어가 있어요", text: "그 경기에서 우리 반을 빼고 새 경기를 만들까요?", ok: "빠지고 새로 만들기" }))) return;
+      try { await api.leaveClass(joined.id); } catch (e) { fill(err, errorBox(e.message || friendly(e))); return; }
     }
-    const saved = from || store.get("last", null) || {};
-    let mode = MODES.some((x) => x.id === saved.mode) ? saved.mode : "random";
-    let groups = Math.min(8, Math.max(2, Number(saved.groups) || 4));
-    let minutes = MINUTES.includes(Number(saved.minutes)) ? Number(saved.minutes) : 10;
-    const pack = normPack(saved.pack) || DEFAULT_PACK;
+    const openOne = matches.find((m) => m.status !== "ended" && (!m.teacher_id || m.teacher_id === api.uid));
+    if (openOne) {
+      if (!(await ask({ title: "열린 경기가 있어요", text: "경기는 한 번에 하나만 열 수 있어요. 열린 경기를 끝내고 새 경기를 만들까요?", ok: "끝내고 새로 만들기" }))) return;
+      try { await api.endMatch(openOne.id); } catch (e) { fill(err, errorBox(e.message || friendly(e))); return; }
+    }
+    okBtn.disabled = true;
+    try {
+      await api.createMatch({ mode, groups, pack: p, minutes, names: mode === "solo" || mode === "class" ? [] : fillNames([], groups) });   // 모둠 이름은 자동, 대기 화면에서 바꿔요
+      store.set("last", { mode, groups, pack: p, minutes });
+      await load();
+      midEl.querySelector(".isl-home__go")?.focus();
+    } catch (e) { fill(err, errorBox(e.message || friendly(e))); }
+    okBtn.disabled = false;
+  }
 
-    const modeBox = h("div", { class: "isl-radios", role: "radiogroup", "aria-label": "경기 방식" }, MODES.map((m) =>
-      h("label", { class: "isl-radio" }, h("input", { type: "radio", name: "isl-mode", value: m.id, checked: m.id === mode, onchange: () => { mode = m.id; sync(); } }),
-        h("span", {}, h("b", { text: m.label }), h("small", { text: m.hint })))));
-    const groupSel = h("select", { class: "ss-input", "aria-label": "모둠 수", onchange: (e) => { groups = Number(e.target.value); } },
-      [2, 3, 4, 5, 6, 7, 8].map((n) => h("option", { value: n, selected: n === groups, text: `${n}모둠` })));
-    const groupRow = h("label", { class: "ss-label" }, "모둠 수", groupSel);
-    const opsBox = h("div", { class: "isl-checks" }, OPS.map((o) =>
-      h("label", { class: "isl-check" }, h("input", { type: "checkbox", value: o.id, checked: pack.ops.includes(o.id) }), h("span", { text: o.label }))));
-    const lvBox = h("div", { class: "isl-radios" }, LEVELS.map((l) =>
-      h("label", { class: "isl-radio" }, h("input", { type: "checkbox", value: l.id, checked: pack.levels.includes(l.id) }),
-        h("span", {}, h("b", { text: l.label }), h("small", { text: l.hint })))));
-    const minBox = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "경기 시간" }, MINUTES.map((n) =>
-      h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-min", value: n, checked: n === minutes, onchange: () => { minutes = n; } }), h("span", { text: `${n}분` }))));
+  /** 반별 경기: 다른 선생님이 알려 준 학년 코드로 우리 반 들어가기 */
+  function joinByCode() {
+    const input = h("input", { class: "ss-input isl-code-in", type: "text", maxlength: 8, autocomplete: "off", "aria-label": "학년 코드", placeholder: "예) K7M2QX" });
     const err = h("div", { class: "isl-formerr" });
-    const okBtn = h("button", { class: "ss-btn ss-btn--main", type: "button", text: "경기 만들기" });
-    function sync() { groupRow.hidden = mode === "solo"; }
-    sync();
-
-    okBtn.addEventListener("click", async () => {
-      const p = normPack({ ops: [...opsBox.querySelectorAll("input:checked")].map((x) => x.value), levels: [...lvBox.querySelectorAll("input:checked")].map((x) => Number(x.value)) });
-      if (!p) { fill(err, errorBox("셈(덧셈·뺄셈)과 수준을 하나 이상 골라 주세요.")); return; }
-      okBtn.disabled = true;
-      try {
-        const m = await api.createMatch({ mode, groups, pack: p, minutes, names: mode === "solo" ? [] : fillNames([], groups) });   // 모둠 이름은 자동으로 넣고, 대기 화면에서 바꿔요
-        store.set("last", { mode, groups, pack: p, minutes });
-        modal.close(true);
-        onOpen(m.id);
-      } catch (e) { okBtn.disabled = false; fill(err, errorBox(e.message || friendly(e))); }
-    });
-    const modal = openModal({ title: "새 경기", wide: true,
-      body: [h("div", { class: "isl-form" },
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 방식" }), modeBox, groupRow),
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox,
-          h("p", { class: "isl-hint", text: "고른 셈과 수준 안에서 문제가 그때그때 나와요. 학년·단원별 문제는 다음에 더해요." })),
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 시간" }), minBox)), err],
-      foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => modal.close(false) }), okBtn] });
+    const ok = h("button", { class: "ss-btn ss-btn--main", type: "button", text: "들어가기" });
+    async function go() {
+      const code = input.value.replace(/\s/g, "").toUpperCase();
+      if (!/^[A-Z0-9]{6}$/.test(code)) { fill(err, errorBox("코드 6글자를 넣어 주세요.")); return; }
+      ok.disabled = true;
+      try { const id = await api.joinClass(code); modal.close(true); onOpen(id); }
+      catch (e) { ok.disabled = false; fill(err, errorBox(e.message || friendly(e))); }
+    }
+    ok.addEventListener("click", go);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    const modal = openModal({ title: "학년 코드로 들어가기",
+      body: [h("p", { class: "isl-hint", text: "반별 경기를 연 선생님이 알려 준 코드 6글자를 넣으면 우리 반이 그 경기에 들어가요. 같은 학교 선생님만 들어갈 수 있어요." }), input, err],
+      foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => modal.close(false) }), ok] });
+    setTimeout(() => input.focus(), 50);
   }
 
   await load();
-  if (openNew) create();
 }

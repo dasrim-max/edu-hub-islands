@@ -326,3 +326,22 @@ test("차례 경기 바퀴 제한 없음: 끝나지 않고 계속 돌아요(선�
   assert.equal(T.roundOf(g), 17);
   assert.ok(T.validGame(JSON.parse(JSON.stringify(g))));
 });
+
+test("반별 경기: 반 인원에 맞춘 정답 수(classMult · actionFor mult)", () => {
+  assert.equal(R.classMult([20, 20], 0), 1);
+  assert.equal(R.classMult([22, 20], 0), 1.05);
+  assert.equal(R.classMult([22, 20], 1), 0.95);
+  assert.equal(R.classMult([0, 20], 0), 1, "아직 아무도 없는 반은 1");
+  assert.equal(R.classMult([40, 5], 0), 1.78);
+  assert.equal(R.classMult([60, 1, 1], 0), 2, "많아도 2배까지");
+  assert.equal(R.classMult([1, 60], 0), 0.5, "적어도 절반까지");
+  const map = R.generateMap({ teams: 2, seed: 5 });
+  const st = map.k.map(() => R.emptyTile());
+  const g = R.grid(map.R);
+  const fog = map.k.findIndex((_, i) => R.actionFor(map, st, 0, i, 0).kind === "fog");
+  const base = R.actionFor(map, st, 0, fog, 0);
+  assert.equal(R.actionFor(map, st, 0, fog, 0, undefined, 1).cost, base.cost);
+  assert.equal(R.actionFor(map, st, 0, fog, 0, R.teamView(map, st, 0), 2).cost, base.cost * 2);
+  assert.ok(R.actionFor(map, st, 0, fog, 0, R.teamView(map, st, 0), 0.1).cost >= 1, "최소 1");
+  assert.ok(g.cells.length > 0);
+});

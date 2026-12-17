@@ -3,7 +3,7 @@
 import { friendly } from "./common.js";
 
 const STUDENT = "student:students(id, grade, class_no, number, nickname)";
-const M_COLS = "id, mode, groups, names, pack, minutes, status, assign, created_at, started_at, ends_at, ended_at";
+const M_COLS = "id, teacher_id, code, mode, groups, names, pack, minutes, status, assign, created_at, started_at, ends_at, ended_at";
 
 /** DB 칸 줄 → 규칙(rules.js)의 칸 상태 */
 export function tilesFromRows(rows, n) {
@@ -21,6 +21,7 @@ export function createTeacherApi(hub) {
     return data;
   };
   return {
+    uid: hub.user.id,
     async listMatches() {
       const [list, counts] = await Promise.all([
         sb.from("islands_matches").select(M_COLS).order("created_at", { ascending: false }).limit(30).then(take),
@@ -33,7 +34,7 @@ export function createTeacherApi(hub) {
       return take(await sb.from("islands_matches").select(`${M_COLS}, map`).eq("id", id).maybeSingle());
     },
     async createMatch({ mode, groups, pack, minutes, names = [] }) {
-      return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: mode === "solo" ? null : groups, names: mode === "solo" ? [] : names, pack, minutes }).select(M_COLS).single());
+      return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: mode === "solo" || mode === "class" ? null : groups, names: mode === "solo" || mode === "class" ? [] : names, pack, minutes }).select(M_COLS).single());
     },
     async deleteMatch(id) { take(await sb.from("islands_matches").delete().eq("id", id)); },
     async endMatch(id) {
@@ -56,6 +57,12 @@ export function createTeacherApi(hub) {
       ]);
       return { tiles: tiles ?? [], teams: teams ?? [] };
     },
+    /** 반별 경기: 학년 코드로 내 반 들어가기 → 경기 id / 대기 중에 나가기 */
+    async joinClass(code) { return take(await sb.rpc("islands_class_join", { p_code: String(code || "") })); },
+    async leaveClass(id) { take(await sb.rpc("islands_class_leave", { p_match: id })); },
+    /** 반별 경기: 들어온 반(팀 번호 순서)과 반마다 참가 수·정답 수(다른 반 학생 기록은 읽지 못해요) */
+    async loadClasses(id) { return take(await sb.from("islands_classes").select("team, label, teacher_id").eq("match_id", id).order("team")) ?? []; },
+    async teamTotals(id) { return (take(await sb.rpc("islands_team_totals", { p_match: id })) ?? []).map((r) => ({ team: r.team, players: Number(r.players), correct: Number(r.correct) })); },
     /** 교사 선택 모둠: 내 학생 명단(번호·별명만) */
     async listStudents() {
       return take(await sb.from("students").select("id, grade, class_no, number, nickname").order("grade").order("class_no").order("number")) ?? [];

@@ -36,6 +36,6 @@ if (q.get("as") === "student") {
   else {
     const from = q.get("from");
     const preset = from ? await demo.teacher.getMatch(from) : null;
-    await mountList({ root, api: demo.teacher, onOpen: (id) => { location.href = `?m=${id}${keep}`; }, openNew: q.get("mode") === "new", preset });
+    await mountList({ root, api: demo.teacher, onOpen: (id) => { location.href = `?m=${id}${keep}`; }, preset });
   }
 }

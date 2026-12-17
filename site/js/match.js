@@ -14,7 +14,10 @@ const SOLO_SPARE = 4;   // 개인 경기: 늦게 오는 학생 몫의 항구
 export async function mountMatch({ root, api, matchId, nameOf = null, onBack, onInvite, onNew, onTitle = () => {} }) {
   const who = (s) => (s ? String(nameOf ? nameOf(s) : `${s.number}번 · ${s.nickname || ""}`) : "이름 없음");
   let match = null, poll = null, tick = null, board = null, view = "";
-  const tn = (t) => teamName(match?.names, t);   // "햇살 모둠"
+  let classes = [];   // 반별 경기: 들어온 반 [{ team, label, teacher_id }]
+  const isClass = () => match?.mode === "class";
+  const isHost = () => !match?.teacher_id || match.teacher_id === api.uid;   // 반별 경기를 연 선생님(시작·일찍 끝내기)
+  const tn = (t) => (isClass() ? classes.find((c) => c.team === t)?.label || `학급 ${t + 1}` : teamName(match?.names, t));   // "햇살 모둠" · "4학년 2반"
 
   root.replaceChildren(loadingBox("경기를 불러오는 중이에요"));
   async function reload() {
@@ -22,8 +25,10 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     catch (e) { fill(root, errorBox(e.message || "불러오지 못했어요.", reload)); return; }
     if (!match) { fill(root, emptyBox("경기를 찾지 못했어요", "지워졌을 수 있어요."), h("button", { class: "ss-btn", type: "button", text: "경기 목록", onclick: onBack })); return; }
     poll?.stop(); clearInterval(tick); tick = null;
+    if (isClass()) classes = await api.loadClasses(match.id).catch(() => classes);
+    const over = match.status === "running" && Date.parse(match.ends_at) <= Date.now();
     if (match.status === "lobby") lobby();
-    else if (match.status === "running") running();
+    else if (match.status === "running" && !(over && !isHost())) running();   // 함께하는 반: 시간이 다 되면 끝 화면(끝내기는 연 선생님 화면이)
     else ended();
   }
 
@@ -35,6 +40,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
 
   // ── 대기 ──
   function lobby() {
+    if (isClass()) { classLobby(); return; }
     view = "lobby";
     onTitle("학생 기다리는 중");
     const startBtn = h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "경기 시작" });
@@ -86,6 +92,54 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       return h("li", { class: "isl-member" }, h("span", { text: who(p.student) }), sel);
     }
     poll = startPolling(load, POLL_MS, { onError: (e) => { if (!players.length) fill(list, errorBox(e.message || "불러오지 못했어요.", () => poll.now())); } });
+  }
+
+  /** 반별 경기 대기: 학년 코드, 들어온 반과 반마다 학생 수, 우리 반 학생. 시작은 연 선생님만 */
+  function classLobby() {
+    view = "lobby";
+    const host = isHost();
+    onTitle(host ? "반을 기다리는 중" : "반별 경기 대기 중");
+    const startBtn = host ? h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "경기 시작" }) : null;
+    const leaveBtn = host ? null : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "우리 반 빼기" });
+    const err = h("div", { class: "isl-formerr" });
+    const box = h("div", { class: "isl-lobby", "aria-live": "polite" }, loadingBox("들어온 반을 불러오는 중이에요"));
+    fill(root,
+      h("header", { class: "isl-head" }, headTools(inviteBtn(), leaveBtn, startBtn),
+        h("h1", { class: "isl-title", text: host ? "다른 반을 기다리는 중이에요" : "반별 경기에 들어왔어요" }),
+        h("p", { class: "isl-desc", text: `${summary()}. ${host ? "학년 코드를 같은 학교 선생님께 알려 주세요. 반이 모두 들어오면 경기 시작을 눌러요." : "연 선생님이 경기 시작을 누르면 함께 시작해요. 학생 초대를 눌러 우리 반 학생을 먼저 들어오게 해요."}` })),
+      h("section", { class: "isl-box isl-classcode" },
+        h("span", { class: "isl-hint", text: "학년 코드" }), h("b", { class: "isl-classcode__v", text: match.code || "" }),
+        h("span", { class: "isl-hint", text: "다른 반 선생님: 섬피스 바다모험 첫 화면 → 반별 → 학년 코드로 들어가기" })),
+      err, box);
+    startBtn?.addEventListener("click", async () => {
+      fill(err);
+      if (classes.length < 2) { fill(err, errorBox("반이 두 개 이상 들어와야 시작할 수 있어요. 학년 코드를 다른 반 선생님께 알려 주세요.")); return; }
+      startBtn.disabled = true;
+      try { await api.start(match.id, generateMap({ teams: classes.length, solo: false, seed: Math.floor(Math.random() * 2 ** 31) })); await reload(); }
+      catch (e) { startBtn.disabled = false; fill(err, errorBox(e.message || friendly(e))); }
+    });
+    leaveBtn?.addEventListener("click", async () => {
+      if (!(await ask({ title: "이 경기에서 우리 반을 뺄까요?", text: "들어와 있던 우리 반 학생도 함께 빠져요.", ok: "우리 반 빼기", danger: true }))) return;
+      try { poll?.stop(); await api.leaveClass(match.id); onBack(); }
+      catch (e) { fill(err, errorBox(e.message || friendly(e))); }
+    });
+    async function load() {
+      const [m, cls, totals, players] = await Promise.all([api.getMatch(match.id), api.loadClasses(match.id), api.teamTotals(match.id), api.loadPlayers(match.id)]);
+      if (!m || m.status !== "lobby") { if (m) match = m; reload(); return; }   // 연 선생님이 시작했거나 경기가 없어짐
+      classes = cls;
+      const myTeam = classes.find((c) => c.teacher_id === api.uid)?.team;
+      const count = (t) => totals.find((x) => x.team === t)?.players || 0;
+      fill(box,
+        h("div", { class: "isl-groups" }, classes.map((c) => h("section", { class: "isl-group" },
+          h("h2", { class: `isl-group__head ${teamClass(c.team)}` }, h("span", { class: "isl-dot", "aria-hidden": "true" }),
+            h("span", { text: `${c.label}${c.team === myTeam ? " (우리 반)" : ""} · ${count(c.team)}명` })),
+          c.team === myTeam
+            ? (players.length ? h("ul", { class: "isl-members" }, players.map((p) => h("li", { class: "isl-member", text: who(p.student) })))
+              : h("p", { class: "isl-hint", text: "학생 초대를 눌러 우리 반 학생을 들어오게 해요" }))
+            : h("p", { class: "isl-hint", text: count(c.team) ? "학생이 들어오고 있어요" : "아직 들어온 학생이 없어요" })))),
+        classes.length < 2 ? h("p", { class: "isl-hint", text: "다른 반이 들어오기를 기다리고 있어요." }) : null);
+    }
+    poll = startPolling(load, POLL_MS, { onError: (e) => fill(err, errorBox(e.message || "불러오지 못했어요. 다시 연결하는 중이에요.")), onOk: () => fill(err) });
   }
 
   /** 모둠 이름(별칭): 학생들 희망을 받아 넣거나 자동으로. 비우면 자동 이름 */
@@ -162,7 +216,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     view = "running";
     onTitle("진행 중");
     const timeEl = h("span", { class: "isl-time", "aria-label": "남은 시간" });
-    const endBtn = h("button", { class: "ss-btn ss-btn--danger isl-menu-btn", type: "button", text: "경기 끝내기" });
+    const endBtn = h("button", { class: "ss-btn ss-btn--danger isl-menu-btn", type: "button", text: "경기 끝내기", hidden: !isHost() });
     const mapHost = h("div", { class: "isl-tv__map isl-art" });
     const side = h("aside", { class: "isl-tv__side", "aria-live": "polite" });
     const err = h("div", { class: "isl-formerr" });
@@ -183,22 +237,25 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       const left = endsAt - Date.now();
       timeEl.textContent = `남은 시간 ${clock(left)}`;
       timeEl.classList.toggle("is-low", left < 30_000);
-      if (left <= 0) finish();
+      if (left <= 0) { if (isHost()) finish(); else reload(); }
     };
     updateClock();
     tick = setInterval(updateClock, 1000);
     async function load() {
-      const [{ tiles, teams }, players] = await Promise.all([api.loadBoard(match.id), api.loadPlayers(match.id)]);
-      drawBoard(mapHost, side, tiles, teams, players, false);
+      const [{ tiles, teams }, players, extra] = await Promise.all([api.loadBoard(match.id), api.loadPlayers(match.id),
+        isClass() ? Promise.all([api.teamTotals(match.id), api.getMatch(match.id)]) : null]);
+      if (extra?.[1] && extra[1].status === "ended") { match = extra[1]; reload(); return; }   // 연 선생님이 일찍 끝냄
+      drawBoard(mapHost, side, tiles, teams, players, false, extra?.[0] ?? null);
     }
     poll = startPolling(load, POLL_MS, { onError: (e) => fill(err, errorBox(e.message || "불러오지 못했어요. 다시 연결하는 중이에요.")), onOk: () => fill(err) });
   }
 
   /** 지도 + 순위. final 이면 시상대 */
-  function drawBoard(mapHost, side, tileRows, teams, players, final) {
+  function drawBoard(mapHost, side, tileRows, teams, players, final, totals = null) {
     const st = tilesFromRows(tileRows, match.map.k.length);
     const correct = [];
-    players.forEach((p) => { correct[p.team] = (correct[p.team] || 0) + p.correct; });
+    if (totals) totals.forEach((x) => { correct[x.team] = x.correct; });   // 반별 경기: 다른 반은 합계만
+    else players.forEach((p) => { correct[p.team] = (correct[p.team] || 0) + p.correct; });
     const rank = ranking(scores(match.map, st, teams.length), correct);
     const nameOfTeam = (t) => (match.mode === "solo" ? who(teams[t]?.student) : tn(t));
     const shortOf = (t) => (match.mode === "solo" ? (teams[t]?.student ? `${teams[t].student.number}번` : `${t + 1}`) : tn(t));
@@ -209,19 +266,31 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const seen = final ? null : seenByAny(match.map, st, finders);
     board.draw({ map: match.map, st, team: null, labels, teams: teams.length, reveal: final ? null : finders });
     const shownRank = rank.filter((r) => match.mode !== "solo" || joined.has(r.team));
-    const total = players.reduce((s, p) => s + p.correct, 0);
+    const total = totals ? totals.reduce((s, x) => s + x.correct, 0) : players.reduce((s, p) => s + p.correct, 0);
+    const joinedCount = totals ? totals.reduce((s, x) => s + x.players, 0) : players.length;
+    const headOf = (t) => totals?.find((x) => x.team === t)?.players || 0;
     const rows = shownRank.map((r, i) => h("li", { class: `isl-rank__row${final && i < 3 ? " is-top" : ""}` },
       h("span", { class: "isl-rank__no", text: `${i + 1}` }), h("span", { class: `isl-dot ${teamClass(r.team)}`, "aria-hidden": "true" }),
       h("span", { class: "isl-rank__nm" }, h("span", { text: nameOfTeam(r.team) }),
-        match.mode !== "solo" && final ? h("small", { class: "isl-rank__who", text: players.filter((p) => p.team === r.team).map((p) => who(p.student)).join(", ") }) : null),
+        match.mode !== "solo" && !isClass() && final ? h("small", { class: "isl-rank__who", text: players.filter((p) => p.team === r.team).map((p) => who(p.student)).join(", ") }) : null),
       h("span", { class: "isl-rank__pt", text: `${r.score}점` }),
-      h("span", { class: "isl-rank__sub", text: `땅 ${r.tiles}칸 · 정답 ${correct[r.team] || 0}` })));
+      h("span", { class: "isl-rank__sub", text: `땅 ${r.tiles}칸 · 정답 ${correct[r.team] || 0}${totals ? ` · 참가 ${headOf(r.team)}명` : ""}` })));
     fill(side,
       h("h2", { class: "isl-sub", text: final ? "최종 순위" : "지금 순위" }),
       rows.length ? h("ol", { class: "isl-rank" }, rows) : emptyBox("아직 점수가 없어요", ""),
       islesBox(st, shortOf, seen),
-      h("p", { class: "isl-hint", text: `참가 ${players.length}명 · 맞힌 정답 ${total}개` }),
+      totals ? myClassBox(players) : null,
+      h("p", { class: "isl-hint", text: `참가 ${joinedCount}명 · 맞힌 정답 ${total}개${totals ? " · 반 인원에 맞춰 칸마다 필요한 정답 수가 조금씩 달라요" : ""}` }),
       h("p", { class: "isl-hint", text: "점수 = 우리 땅 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 섬을 모두 가지면 그 섬 점수 2배." }));
+  }
+
+  /** 반별 경기: 우리 반 학생만(이 컴퓨터의 실명 표로) 정답 많은 순 5명 */
+  function myClassBox(players) {
+    if (!players.length) return null;
+    const top = players.slice().sort((a, b) => b.correct - a.correct).slice(0, 5);
+    return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: `우리 반 · ${players.length}명` }),
+      h("ol", { class: "isl-myclass" }, top.map((p) => h("li", { class: "isl-myclass__row" },
+        h("span", { text: who(p.student) }), h("span", { class: "isl-myclass__n", text: `정답 ${p.correct}` })))));
   }
 
   /** 섬별 현황: 섬마다 칸 동그라미(차지한 모둠 색, 빈 칸은 흐리게) + 누가 몇 칸 + 다투는 칸 수. 큰 섬부터 */
@@ -264,8 +333,8 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     if (!match.map) { fill(side, emptyBox("시작하지 않은 경기예요", "학생이 들어오기 전에 끝났어요.")); mapHost.remove(); return; }
     board = createBoard({ host: mapHost, label: "경기가 끝난 바다 지도" });
     try {
-      const [{ tiles, teams }, players] = await Promise.all([api.loadBoard(match.id), api.loadPlayers(match.id)]);
-      drawBoard(mapHost, side, tiles, teams, players, true);
+      const [{ tiles, teams }, players, totals] = await Promise.all([api.loadBoard(match.id), api.loadPlayers(match.id), isClass() ? api.teamTotals(match.id) : null]);
+      drawBoard(mapHost, side, tiles, teams, players, true, totals);
     } catch (e) { fill(side, errorBox(e.message || "불러오지 못했어요.", () => ended())); }
   }
 
