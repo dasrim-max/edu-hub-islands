@@ -59,7 +59,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       h("label", { class: "isl-radio" }, h("input", { type: "checkbox", value: l.id, checked: cfg.pack.levels.includes(l.id) }),
         h("span", {}, h("b", { text: l.label }), h("small", { text: l.hint })))));
     const estEl = h("p", { class: "isl-hint" });
-    const est = () => { estEl.textContent = `모둠마다 ${cfg.rounds}번씩, 한 번에 ${cfg.sec}초 · 다 하면 약 ${estimateMin(cfg)}분`; };
+    const est = () => { estEl.textContent = cfg.rounds ? `모둠마다 ${cfg.rounds}번씩, 한 번에 ${cfg.sec}초 · 다 하면 약 ${estimateMin(cfg)}분` : `한 번에 ${cfg.sec}초씩 계속 돌아가요 · 선생님이 그만하기를 누르면 끝`; };
     est();
     const sizeEl = h("p", { class: "isl-hint" });
     const sizeHint = () => { sizeEl.textContent = `${cfg.groups}모둠이면 지도 ${mapCells(cfg)}칸 · 처음에는 항구 둘레만 보이고 나머지는 안개예요`; };
@@ -101,7 +101,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
           h("div", { class: "isl-row" }, autoBtn, h("span", { class: "isl-hint", text: "아이들이 정한 이름을 넣어도 돼요. 예) 햇살 → 햇살 모둠" }))),
         h("div", { class: "isl-turn__pair" },
           h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 번에 푸는 시간" }), seg("차례 시간", TURN_SECS, cfg.sec, (n) => `${n}초`, (n) => { cfg.sec = n; })),
-          h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => `${n}번`, (n) => { cfg.rounds = n; }))),
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => (n ? `${n}번` : "제한 없음"), (n) => { cfg.rounds = n; }))),
         h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
         err, h("div", { class: "isl-row" }, startBtn, estEl))), hero));
   }
@@ -168,7 +168,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const team = teamOf(g);
     onTitle(`${tn(team)} 차례`);
     pauseBtn.hidden = true;
-    roundEl.textContent = `${roundOf(g)} / ${g.cfg.rounds}바퀴`;
+    roundEl.textContent = g.cfg.rounds ? `${roundOf(g)} / ${g.cfg.rounds}바퀴` : `${roundOf(g)}바퀴째`;
     const last = g.last ? h("p", { class: "isl-turn__last", text: `${tn(g.last.team)}: 정답 ${g.last.right}개${g.last.gained ? ` · 새 땅 ${g.last.gained}칸` : ""}` }) : null;
     fill(side,
       last,

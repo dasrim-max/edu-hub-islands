@@ -11,6 +11,7 @@ const ART = new URL("../img/art.svg", import.meta.url).href;
 const S = 36, K = 0.62, W = Math.sqrt(3) * S;
 const ANG = [-30, 30, 90, 150, 210, 270].map((d) => (d * Math.PI) / 180);
 const TEAM_COLORS = 8;
+const EDGE = 6;   // 판 밖을 덮는 구름 고리 수
 
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElementNS(NS, tag);
@@ -49,7 +50,11 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     if (geo && geo.R === R) return geo;
     const g = grid(R);
     const pos = g.cells.map(({ q, r }) => ({ x: W * (q + r / 2), y: S * 1.5 * r * K }));
-    const order = g.cells.map((_, i) => i).sort((a, b) => g.cells[a].r - g.cells[b].r || g.cells[a].q - g.cells[b].q);
+    // 판 밖(바다가 없는 곳)도 구름으로 덮어요: 판보다 EDGE 고리 더 큰 격자에서 판에 없는 칸 = 꾸밈 구름(누를 수 없음)
+    const big = grid(R + EDGE);
+    const cells = [...g.cells.map((c, i) => ({ ...c, i })),
+      ...big.cells.filter((c) => !g.at.has(c.q + "," + c.r)).map((c) => ({ ...c, i: -1, x: W * (c.q + c.r / 2), y: S * 1.5 * c.r * K }))];
+    const order = cells.sort((a, b) => a.r - b.r || a.q - b.q).map((c) => (c.i >= 0 ? c.i : { x: c.x, y: c.y }));
     geo = { R, g, pos, order };
     return geo;
   }
@@ -81,6 +86,15 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     const shown = [];
     const labelOf = new Map(labels.map((x) => [map.homes[x.team], x]));
     for (const i of order) {
+      if (typeof i === "object") {   // 판 밖 꾸밈 구름
+        const top = i.y - 10;
+        frag.append(el("g", { class: "isl-edge", "aria-hidden": "true" },
+          el("polygon", { class: "isl-side-a--fog", points: quad(vtx(i.x, top, 1), vtx(i.x, top, 2), 18) }),
+          el("polygon", { class: "isl-side-b--fog", points: quad(vtx(i.x, top, 2), vtx(i.x, top, 3), 18) }),
+          el("polygon", { class: "isl-top isl-top--fog", points: hexPts(i.x, top) }),
+          use(Math.round(i.x + i.y) % 3 === 0 ? "fogA" : "fogB", i.x, top)));
+        continue;
+      }
       const t = st[i];
       const homeOf = map.homes.indexOf(i);
       const kind = map.k[i] === HOME && homeOf >= teams ? SEA : map.k[i];   // 아무도 쓰지 않는 항구(개인 경기 남는 자리)은 바다로
@@ -88,7 +102,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       const act = acts?.[i];
       const frontier = student && !known && act.kind === "fog";
       if (student && !known && !frontier) {
-        // 먼 안개: 판 둘레를 채우는 구름만(누를 수 없음)
+        // 먼 안개(아직 갈 수 없는 곳): 조금 흐린 구름(누르면 "너무 멀어요", 망원경으로는 볼 수 있음)
         const { x, y } = pos[i], top = y - 10;
         frag.append(el("g", { class: "isl-cell isl-cell--far", "data-i": i, "aria-hidden": "true" },
           el("polygon", { class: "isl-side-a--fog", points: quad(vtx(x, top, 1), vtx(x, top, 2), 18) }),

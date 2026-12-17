@@ -8,7 +8,7 @@ import { cleanName } from "./names.js";
 
 export const TURN_GROUPS = [2, 3, 4, 5, 6];
 export const TURN_SECS = [20, 30, 45, 60, 90];
-export const TURN_ROUNDS = [3, 4, 5, 6, 8];
+export const TURN_ROUNDS = [3, 4, 5, 6, 8, 0];   // 0 = 제한 없음(선생님이 그만하기를 누를 때까지)
 /** 지도 크기: 기본(모둠 수에 맞춘 크기)에서 고리를 빼거나 더해요 */
 export const MAP_SIZES = [
   { id: "s", more: -1, label: "작게" },
@@ -74,7 +74,7 @@ export function normTurnCfg(c = {}) {
 }
 
 /** 경기 전체 걸리는 시간(분, 바뀌는 시간 포함 대략) */
-export const estimateMin = (cfg) => Math.max(1, Math.round((cfg.groups * cfg.rounds * (cfg.sec + 12)) / 60));
+export const estimateMin = (cfg) => (cfg.rounds ? Math.max(1, Math.round((cfg.groups * cfg.rounds * (cfg.sec + 12)) / 60)) : 0);   // 제한 없음이면 0
 
 /** 새 경기. 이 값을 그대로 이 기기에 저장해 두었다가 이어서 할 수 있어요 */
 export function newGame(cfgIn, seed = Math.floor(Math.random() * 2 ** 31)) {
@@ -95,7 +95,7 @@ export function newGame(cfgIn, seed = Math.floor(Math.random() * 2 ** 31)) {
   };
 }
 
-export const totalTurns = (g) => g.cfg.groups * g.cfg.rounds;
+export const totalTurns = (g) => (g.cfg.rounds ? g.cfg.groups * g.cfg.rounds : Infinity);
 export const teamOf = (g) => g.turn % g.cfg.groups;
 export const roundOf = (g) => Math.floor(g.turn / g.cfg.groups) + 1;
 export const isOver = (g) => g.turn >= totalTurns(g);

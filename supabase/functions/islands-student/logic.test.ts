@@ -181,7 +181,7 @@ test("DB 줄 ↔ 칸 상태, 학생에게는 우리 팀 것만", () => {
 import * as T from "../../../site/js/turn-core.js";
 
 test("차례 경기: 설정 검사·차례 순서·시계·끝", () => {
-  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 0, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4, size: "m" });
+  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 7, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4, size: "m" });
   assert.deepEqual(T.normTurnCfg({ groups: 2, names: ["  햇살 모둠", "아주아주긴이름이에요", "남는 이름"] }).names, ["햇살", "아주아주긴이"]);
   const g = T.newGame({ groups: 2, sec: 20, rounds: 3 }, 42);
   assert.ok(T.validGame(g));
@@ -315,4 +315,14 @@ test("차례 경기 미스터리 상자·아이템: 상자 자리, 항로로 열
   T.nextTurn(g); assert.equal(g.cur.extend, false); assert.equal(g.cur.double, false);
   const old = T.newGame({ groups: 2 }, 5); delete old.bag; delete old.boxes;
   assert.ok(T.validGame(old)); assert.equal(old.bag.length, 2);
+});
+
+test("차례 경기 바퀴 제한 없음: 끝나지 않고 계속 돌아요(선생님이 그만하기)", () => {
+  const g = T.newGame({ groups: 3, rounds: 0 }, 4);
+  assert.equal(g.cfg.rounds, 0);
+  assert.equal(T.estimateMin(g.cfg), 0);
+  for (let i = 0; i < 50; i++) assert.equal(T.nextTurn(g), true);
+  assert.equal(T.isOver(g), false);
+  assert.equal(T.roundOf(g), 17);
+  assert.ok(T.validGame(JSON.parse(JSON.stringify(g))));
 });
