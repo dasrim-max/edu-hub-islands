@@ -34,6 +34,33 @@ function decoOf(map, i, h, isl) {
   if (h === 2) return pickOf(HIGH, map, i);
   return pickOf(isl?.size === 1 ? LOW_SOLO : LOW_MANY, map, i);
 }
+const hash = (v) => { let x = (v | 0) ^ 0x9e3779b9; x = Math.imul(x ^ (x >>> 16), 0x85ebca6b); x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35); return (x ^ (x >>> 16)) >>> 0; };
+/** 판 밖 땅(같은 지도면 늘 같게): 판 바로 둘레 한 고리는 바다, 그 너머에 섬 덩어리와 큰 대륙 하나. 돌려주는 값 = 높이(0 = 바다) */
+const edgeCache = new Map();
+function edgeLand(map, c) {
+  const key = `${map.seed}:${map.R}`;
+  let blobs = edgeCache.get(key);
+  if (!blobs) {
+    let s = hash(map.seed * 31 + map.R);
+    const rnd = () => ((s = hash(s + 1)) / 4294967296);
+    blobs = [];
+    const far = map.R + 3.5, ang = rnd() * Math.PI * 2;   // 큰 대륙: 판 한쪽 멀리
+    blobs.push({ q: Math.round(far * Math.cos(ang)), r: Math.round(far * Math.sin(ang)), rad: 3.2 });
+    for (let k = 0; k < 14; k++) {   // 작은 섬들
+      const a = rnd() * Math.PI * 2, dd = map.R + 2.5 + rnd() * 3;
+      blobs.push({ q: Math.round(dd * Math.cos(a)), r: Math.round(dd * Math.sin(a)), rad: 0.6 + rnd() * 1.4 });
+    }
+    edgeCache.set(key, blobs);
+  }
+  if (c.ring <= map.R + 1) return 0;
+  let best = 0;
+  for (const b of blobs) {
+    const dq = c.q - b.q, dr = c.r - b.r, dist = (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+    if (dist <= b.rad) best = Math.max(best, Math.min(3, 1 + Math.floor(b.rad - dist)));
+  }
+  return best;
+}
+
 /** 파도 무늬: 바다 칸 셋에 하나쯤(칸마다 늘 같게) */
 const waveAt = (map, i) => ((i * 40503 + map.seed * 13) >>> 0) % 3 === 0;
 
@@ -50,11 +77,11 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     if (geo && geo.R === R) return geo;
     const g = grid(R);
     const pos = g.cells.map(({ q, r }) => ({ x: W * (q + r / 2), y: S * 1.5 * r * K }));
-    // 판 밖(바다가 없는 곳)도 구름으로 덮어요: 판보다 EDGE 고리 더 큰 격자에서 판에 없는 칸 = 꾸밈 구름(누를 수 없음)
+    // 판 밖: 폭풍우 너머로 섬·대륙이 어렴풋이 보이는 꾸밈 칸(누를 수 없음). 판보다 EDGE 고리 더 큰 격자에서 판에 없는 칸
     const big = grid(R + EDGE);
     const cells = [...g.cells.map((c, i) => ({ ...c, i })),
       ...big.cells.filter((c) => !g.at.has(c.q + "," + c.r)).map((c) => ({ ...c, i: -1, x: W * (c.q + c.r / 2), y: S * 1.5 * c.r * K }))];
-    const order = cells.sort((a, b) => a.r - b.r || a.q - b.q).map((c) => (c.i >= 0 ? c.i : { x: c.x, y: c.y }));
+    const order = cells.sort((a, b) => a.r - b.r || a.q - b.q).map((c) => (c.i >= 0 ? c.i : { x: c.x, y: c.y, q: c.q, r: c.r, ring: (Math.abs(c.q) + Math.abs(c.r) + Math.abs(c.q + c.r)) / 2 }));
     geo = { R, g, pos, order };
     return geo;
   }
@@ -86,15 +113,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     const shown = [];
     const labelOf = new Map(labels.map((x) => [map.homes[x.team], x]));
     for (const i of order) {
-      if (typeof i === "object") {   // 판 밖 꾸밈 구름
-        const top = i.y - 10;
-        frag.append(el("g", { class: "isl-edge", "aria-hidden": "true" },
-          el("polygon", { class: "isl-side-a--fog", points: quad(vtx(i.x, top, 1), vtx(i.x, top, 2), 18) }),
-          el("polygon", { class: "isl-side-b--fog", points: quad(vtx(i.x, top, 2), vtx(i.x, top, 3), 18) }),
-          el("polygon", { class: "isl-top isl-top--fog", points: hexPts(i.x, top) }),
-          use(Math.round(i.x + i.y) % 3 === 0 ? "fogA" : "fogB", i.x, top)));
-        continue;
-      }
+      if (typeof i === "object") { frag.append(edgeCell(i, edgeLand(map, i))); continue; }   // 판 밖: 폭풍우 너머 섬·대륙
       const t = st[i];
       const homeOf = map.homes.indexOf(i);
       const kind = map.k[i] === HOME && homeOf >= teams ? SEA : map.k[i];   // 아무도 쓰지 않는 항구(개인 경기 남는 자리)은 바다로
@@ -203,6 +222,23 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       g.append(c.team === null ? el("g", {}, box, txt(c.text, cx, cy + 22, 17)) : el("g", { class: `isl-tag ${teamClass(c.team)}` }, box, txt(c.text, cx, cy + 22, 16)));
     });
     return g;
+  }
+
+  /** 판 밖 칸 하나: 땅이면 섬처럼, 아니면 바다. 위에 흐린 폭풍 구름(폭풍우 때문에 갈 수 없는 곳) */
+  function edgeCell(c, h) {
+    const e = h ? [0, 16, 28, 42][h] : 0, top = c.y - e, d = e + 8, tone = h ? "land" : "sea";
+    const n = hash(c.q * 7919 + c.r * 104729);
+    const gEl = el("g", { class: "isl-edge", "aria-hidden": "true" },
+      el("polygon", { class: `isl-side-a--${tone}`, points: quad(vtx(c.x, top, 1), vtx(c.x, top, 2), d) }),
+      el("polygon", { class: `isl-side-b--${tone}`, points: quad(vtx(c.x, top, 2), vtx(c.x, top, 3), d) }),
+      el("polygon", { class: `isl-top isl-top--${tone}`, points: hexPts(c.x, top) }));
+    if (h) {
+      gEl.append(el("polygon", { class: `isl-inner--${h}`, points: hexPts(c.x, top, 0.74) }),
+        use(h >= 3 ? "mount" : h === 2 ? HIGH[n % HIGH.length] : LOW_MANY[n % LOW_MANY.length], c.x, top));
+    } else if (n % 3 === 0) gEl.append(use(n % 2 ? "waveA" : "waveB", c.x, top));
+    gEl.append(el("polygon", { class: "isl-storm", points: hexPts(c.x, top, 1.02) }));   // 폭풍 그늘
+    if (n % 6 === 0) gEl.append(use(n % 5 === 0 ? "stormB" : "stormA", c.x, top));        // 먹구름·빗줄기
+    return gEl;
   }
 
   function fit(ids, pos, zoom = 1) {

@@ -58,13 +58,12 @@
 }
 /* 같은 섬 칸을 노리는 다른 모둠이 모은 정답: 그 모둠 색 동그라미 */
 .isl-prog--rival circle { fill: currentColor; stroke: #ffffff; }
-/* 아직 갈 수 없는 먼 안개는 조금 흐리게, 판 밖(바다 없음)은 더 흐리게: 지금 걷을 수 있는 안개(점선)만 밝아요 */
+/* 아직 갈 수 없는 먼 안개는 조금 흐리게: 지금 걷을 수 있는 안개(점선)만 밝아요 */
 .isl-board { --isl-fog-far: #cfdbe6; --isl-fog-far-a: #b3c3d1; --isl-fog-far-b: #a3b5c5;
-  --isl-fog-edge: #b9c8d5; --isl-fog-edge-a: #a2b4c4; --isl-fog-edge-b: #93a7b9; }
+}
 .isl-cell--far .isl-top--fog { fill: var(--isl-fog-far); }
 .isl-cell--far .isl-side-a--fog { fill: var(--isl-fog-far-a); } .isl-cell--far .isl-side-b--fog { fill: var(--isl-fog-far-b); }
 .isl-cell--far use { opacity: .6; }
+/* 판 밖: 폭풍우 너머로 어렴풋이 보이는 섬·대륙(누를 수 없음) */
 .isl-edge { pointer-events: none; }
-.isl-edge .isl-top--fog { fill: var(--isl-fog-edge); }
-.isl-edge .isl-side-a--fog { fill: var(--isl-fog-edge-a); } .isl-edge .isl-side-b--fog { fill: var(--isl-fog-edge-b); }
-.isl-edge use { opacity: .45; }
+.isl-storm { fill: #5b6b7c; opacity: .5; }
