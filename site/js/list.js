@@ -51,7 +51,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     modeBox,
     // 탭 아래 설정은 한 구역(패널)으로 묶어 보여요
     h("div", { class: "isl-form isl-home__panel" },
-      modeHint, classHint,
+      h("div", { class: "isl-home__hints" }, modeHint, classHint),
       groupRow,
       h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
       // 경기 시간과 만들기 단추는 한 줄(태블릿 한 화면에 들어가게)

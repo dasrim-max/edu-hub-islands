@@ -353,3 +353,10 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 .isl-home__last { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
 /* 지난 경기가 많으면 가운데 칸만 스크롤(화면 전체는 한 화면 그대로) */
 @media (min-width: 861px) { .isl-home__mid { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; } }
+/* 설정 구역 안 항목 사이: 연한 회색 줄(아래 줄로 그어서 항목 제목과 겹치지 않게) */
+.isl-home__hints { display: grid; gap: 6px; }
+.isl-home__panel > .isl-home__hints, .isl-home__panel > .isl-field { padding-bottom: 12px; border-bottom: 1px solid var(--ap-sep); }
+@media (max-height: 900px) and (min-width: 861px) {
+  .isl-home__panel { padding: 10px 14px 12px; }
+  .isl-home__panel > .isl-home__hints, .isl-home__panel > .isl-field { padding-bottom: 8px; }
+}
