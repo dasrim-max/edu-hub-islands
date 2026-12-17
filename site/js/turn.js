@@ -12,6 +12,7 @@ import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, useIte
 import { ask, errorBox } from "/shared/dialog.js";
 import { openRelay, isCode } from "./relay.js";
 import { mountWatch } from "./watch.js";
+import { isTouch, installButton, askLinkCode } from "./install.js";
 import { local } from "/shared/local.js";
 
 const store = local("islands");
@@ -130,7 +131,11 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const tools = h("div", { class: "isl-head__tools" },
       onBack ? h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "← 경기 목록", onclick: () => leave() }) : null,
       h("span", { class: "isl-head__sp" }),
-      code ? linkEl : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿으로 하기(QR)", title: "전자칠판이 없을 때: 이 PC 에 QR 을 띄우고, 태블릿으로 찍어 모둠이 돌려 가며 풀어요", onclick: () => watch() }),
+      code ? linkEl
+        // 태블릿(설치한 앱 포함): 선생님 PC 화면의 참여 코드로 연결. PC: QR 띄우기
+        : isTouch ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "선생님 PC 연결", onclick: () => askLinkCode((c) => { location.href = `?link=${c}`; }) })
+        : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿으로 하기(QR)", title: "전자칠판이 없을 때: 이 PC 에 QR 을 띄우고, 태블릿으로 찍어 모둠이 돌려 가며 풀어요", onclick: () => watch() }),
+      isTouch ? installButton() : null,
       guest ? h("a", { class: "ss-btn isl-menu-btn", href: HUB_URL, text: "쌤허브 선생님 로그인" }) : null);
     // 왼쪽 = 설정(한 화면에), 오른쪽 = 바다 그림(왼쪽으로 갈수록 바탕에 스며들게). 체험판 가입 안내는 그림 위 카드로
     const hero = h("div", { class: "isl-turn__hero" },

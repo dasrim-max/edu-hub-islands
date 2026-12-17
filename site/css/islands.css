@@ -330,3 +330,6 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-home__hint { min-height: 2.6em; }
 /* 왼쪽 위 앱 이름표 자리를 비워요(이름표 아래에서 시작) */
 html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { padding-top: calc(var(--isl-menu-h) + 4px); }
+
+/* 웹앱 설치: 아이패드 "홈 화면에 추가" 안내 순서 */
+.isl-steps { margin: 0 0 12px; padding-left: 1.4em; display: grid; gap: 8px; line-height: 1.5; }

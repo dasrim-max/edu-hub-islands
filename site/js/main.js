@@ -4,6 +4,7 @@
 //   /islands/?as=student&c=<경기 id>    학생: 그 경기
 //   /islands/?as=student&c=APP_ENTRY_ID 학생(앱 바구니 "앱 전체"): 지금 열린 경기(하나뿐이면 바로)
 //   /islands/?turn=1                    교사: 한 대로 차례 경기(서버 없이 이 기기에서), &qr=1 이면 바로 "선생님 PC로 보기"(태블릿이 QR 로)
+//   /islands/?app=1                     홈 화면 아이콘(웹앱 설치, manifest.webmanifest)으로 연 체험판(guest). 태블릿은 [선생님 PC 연결]에 참여 코드
 //   그 밖의 주소(쌤허브가 띄운 창이 아님)   로그인 없는 체험판 = 한 대로 차례 경기(guest). 쌤허브가 띄운 창은 이 탭에 기억돼요(launch=hub)
 import { initApp } from "/shared/app.js";
 import { pickContent } from "/shared/pick.js";
@@ -16,8 +17,10 @@ import { mountList } from "./list.js";
 import { mountMatch } from "./match.js";
 import { mountStudent } from "./student.js";
 import { mountTurn } from "./turn.js";
+import { registerSW } from "./install.js";
 
 const q = new URLSearchParams(location.search);
+registerSW();   // 웹앱 설치(태블릿 홈 화면 아이콘)용: 화면 파일을 저장해 빨리 열어요
 const root = document.getElementById("app");
 const setTitle = (t) => (document.title = `${t} · ${APP_NAME}`);
 const studentUrl = q.get("as") === "student";

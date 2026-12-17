@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 섬피스 바다모험 앱 아이콘(웹앱 설치용 그림 원본). 그림 파일이라 색 값을 직접 써요.
+       꽉 찬 네모(휴대폰이 둥글게·동그랗게 잘라도 되게), 그림은 가운데 80% 안에 -->
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fd0f0"/>
+      <stop offset="1" stop-color="#1f7fc8"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd66a"/>
+      <stop offset="1" stop-color="#3fa652"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sea)"/>
+  <!-- 파도 -->
+  <g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".55">
+    <path d="M86 150q20-16 40 0t40 0"/>
+    <path d="M330 120q20-16 40 0t40 0"/>
+    <path d="M96 420q20-16 40 0t40 0"/>
+    <path d="M340 430q20-16 40 0t40 0"/>
+  </g>
+  <!-- 섬: 모래 + 언덕 -->
+  <ellipse cx="256" cy="352" rx="168" ry="56" fill="#ffffff" opacity=".35"/>
+  <ellipse cx="256" cy="340" rx="150" ry="48" fill="#f4d58a"/>
+  <path d="M136 336q40-120 120-128q86 6 124 128z" fill="url(#hill)"/>
+  <!-- 나무 -->
+  <rect x="170" y="268" width="10" height="44" rx="5" fill="#8a5a2b"/>
+  <circle cx="175" cy="262" r="26" fill="#2f8f45"/>
+  <!-- 깃발 -->
+  <rect x="268" y="112" width="12" height="122" rx="6" fill="#ffffff"/>
+  <path d="M280 118l92 30-92 30z" fill="#ff6b4a" stroke="#ffffff" stroke-width="8" stroke-linejoin="round"/>
+  <!-- 바다 위 ? 상자 -->
+  <g transform="translate(360 262) rotate(-8)">
+    <rect x="-30" y="-30" width="60" height="60" rx="12" fill="#ffc83d" stroke="#ffffff" stroke-width="7"/>
+    <text x="0" y="17" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="46" fill="#8a4b00">?</text>
+  </g>
+</svg>
