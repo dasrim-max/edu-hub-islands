@@ -23,6 +23,19 @@ const hexPts = (cx, cy, sc = 1) => ANG.map((a) => `${f(cx + S * sc * Math.cos(a)
 const vtx = (cx, cy, j) => [cx + S * Math.cos(ANG[j]), cy + S * Math.sin(ANG[j]) * K];
 const quad = (a, b, d) => [a, b, [b[0], b[1] + d], [a[0], a[1] + d]].map((p) => `${f(p[0])},${f(p[1])}`).join(" ");
 const use = (id, cx, top, extra = {}) => el("use", { href: `${ART}#${id}`, x: f(cx - 40), y: f(top - 60), width: 80, height: 80, ...extra });
+/** 섬 꾸밈(칸마다 늘 같은 그림): 산 > 언덕 숲 > 낮은 땅의 나무 여러 가지 */
+const LOW_SOLO = ["palm", "tree", "pine", "roundtree", "fruit"];
+const LOW_MANY = ["shore", "tree", "pine", "roundtree", "flowers", "palm", "shore", "fruit"];
+const HIGH = ["hill", "pine", "roundtree", "hill"];
+const pickOf = (list, map, i) => list[((i * 2654435761 + map.seed * 97) >>> 0) % list.length];
+function decoOf(map, i, h, isl) {
+  if (h >= 3) return "mount";
+  if (h === 2) return pickOf(HIGH, map, i);
+  return pickOf(isl?.size === 1 ? LOW_SOLO : LOW_MANY, map, i);
+}
+/** 파도 무늬: 바다 칸 셋에 하나쯤(칸마다 늘 같게) */
+const waveAt = (map, i) => ((i * 40503 + map.seed * 13) >>> 0) % 3 === 0;
+
 /** 이 칸에 다른 모둠이 모은 정답 [[팀, 수]] (많은 순) */
 const rivalsOf = (t, team) => Object.entries(t?.p || {}).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
 export const teamClass = (t) => `isl-t${((t % TEAM_COLORS) + TEAM_COLORS) % TEAM_COLORS}`;
@@ -102,12 +115,13 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         if (kind === HOME) gEl.append(use("home", x, top));
         else {
           const isl = map.islands[map.i[i]];
-          gEl.append(use(h >= 3 ? "mount" : h === 2 ? "hill" : isl?.size === 1 ? (i % 2 ? "palm" : "tree") : "shore", x, top));
+          gEl.append(use(decoOf(map, i, h, isl), x, top));
           if (t.o >= 0) gEl.append(use("flag", x - (h >= 2 ? 14 : 0), top + 2));
           if (t.g > now) gEl.append(use("shield", x + 14, top + 6, { class: "isl-guard" }));
         }
       } else {
         if (kind === VORTEX) gEl.append(use("vortex", x, top));
+        else if (!boxSet.has(i) && !t.rt.length && waveAt(map, i)) gEl.append(use(((i * 31 + map.seed) >>> 0) % 2 ? "waveA" : "waveB", x, top));   // 바다 곳곳 파도 무늬
         if (boxSet.has(i)) gEl.append(use("box", x, top));   // 미스터리 상자: 항로를 그으면 아이템
         if ((student && t.rt.includes(team)) || (!student && t.rt.length)) gEl.append(use("route", x, top));
       }
@@ -125,7 +139,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     svg.replaceChildren(frag);
     if (picked >= 0 && acts) {
       const rv = map.k[picked] === LAND && view.known[picked] ? rivalsOf(st[picked], team) : [];
-      svg.append(bubble(pos[picked].x, pos[picked].y - elev(map, picked, student && !view.known[picked]), acts[picked], rv, nameOf));
+      svg.append(bubble(pos[picked].x, pos[picked].y - elev(map, picked, student && !view.known[picked]), acts[picked], rv, nameOf, teams));
     }
     fit(focusAll || !student ? [...Array(n).keys()] : shown, pos, zoom);
     return { actions: acts };
@@ -147,21 +161,32 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     return el("g", { class: `isl-prog${rival === null ? "" : ` isl-prog--rival ${teamClass(rival)}`}`, "aria-hidden": "true" },
       el("circle", { cx: f(x), cy: f(y), r: 13 }), txt(`${n}`, x, y + 5, 14));
   }
-  function bubble(x, top, act, rivals = [], nameOf = (t) => `${t + 1}모둠`) {
-    const s = act.kind === "none" ? "" : act.kind === "light" ? `불빛 ${act.have} / ${act.cost}` : `${rivals.length ? "우리 " : ""}${act.have} / ${act.cost}`;
+  function bubble(x, top, act, rivals = [], nameOf = (t) => `${t + 1}모둠`, teams = 4) {
     const g = el("g", { class: "isl-bubble", "aria-hidden": "true" });
-    if (s) {
-      const w = Math.max(70, s.length * 13 + 26);
+    if (act.kind === "none" && !rivals.length) return g;
+    const mine = act.kind === "none" ? "" : act.kind === "light" ? `불빛 ${act.have} / ${act.cost}` : `${rivals.length ? "우리 " : ""}${act.have} / ${act.cost}`;
+    if (!rivals.length) {   // 혼자 노리는 칸: 말풍선 하나
+      const w = Math.max(70, mine.length * 13 + 26);
       g.append(el("rect", { x: f(x - w / 2), y: f(top - 66), width: f(w), height: 36, rx: 18 }),
         el("polygon", { points: `${f(x - 8)},${f(top - 31)} ${f(x + 8)},${f(top - 31)} ${f(x)},${f(top - 21)}` }),
-        txt(s, x, top - 42, 19));
+        txt(mine, x, top - 42, 19));
+      return g;
     }
-    // 같이 노리는 모둠: 말풍선 위에 그 모둠 색 이름표("구름 2", 모둠 이름만)
-    let y = s ? top - 100 : top - 66;
-    rivals.slice(0, 3).forEach(([t, n]) => {
-      const label = `${nameOf(t).replace(/ 모둠$/, "")} ${n}`, w = Math.max(56, label.length * 13 + 22);   // 짧게: "구름 2"
-      g.append(el("g", { class: `isl-tag ${teamClass(t)}` }, el("rect", { x: f(x - w / 2), y: f(y), width: f(w), height: 28, rx: 14 }), txt(label, x, y + 20, 15)));
-      y -= 32;
+    // 같이 노리는 모둠이 있으면: 우리 + 다른 모둠 이름표를 바둑판처럼(4모둠 = 2×2, 6모둠 = 3×2). 이름표는 모둠 이름만("구름 2")
+    const chips = [...(mine ? [{ text: mine, team: null }] : []),
+      ...rivals.slice(0, 5).map(([t, n]) => ({ text: `${nameOf(t).replace(/ 모둠$/, "")} ${n}`, team: t }))];
+    const cols = Math.min(chips.length, Math.max(1, Math.min(3, Math.ceil(teams / 2))));
+    const rows = Math.ceil(chips.length / cols);
+    const cw = Math.max(64, ...chips.map((c) => c.text.length * 13 + 24)), ch = 32, gap = 6;
+    const bottom = top - 31;
+    const y0 = bottom - rows * ch - (rows - 1) * gap;
+    g.append(el("polygon", { points: `${f(x - 8)},${f(bottom - 1)} ${f(x + 8)},${f(bottom - 1)} ${f(x)},${f(top - 21)}` }));
+    chips.forEach((c, k) => {
+      const r = Math.floor(k / cols), inRow = Math.min(cols, chips.length - r * cols);
+      const rw = inRow * cw + (inRow - 1) * gap;   // 마지막 줄이 덜 차면 가운데로
+      const cx = x - rw / 2 + (k % cols) * (cw + gap) + cw / 2, cy = y0 + r * (ch + gap);
+      const box = el("rect", { x: f(cx - cw / 2), y: f(cy), width: f(cw), height: ch, rx: 16 });
+      g.append(c.team === null ? el("g", {}, box, txt(c.text, cx, cy + 22, 17)) : el("g", { class: `isl-tag ${teamClass(c.team)}` }, box, txt(c.text, cx, cy + 22, 16)));
     });
     return g;
   }

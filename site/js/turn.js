@@ -175,8 +175,10 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       h("p", { class: "isl-turn__big" }, h("span", { class: `isl-stu__dot ${teamClass(team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(team)} 차례예요` })),
       h("p", { class: "isl-stu__tip", text: `앞으로 나와 지도에서 갈 곳을 먼저 골라도 돼요. 시작을 누르면 ${Math.ceil(g.left / 1000)}초 동안 문제가 나와요.` }),
       h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "시작", onclick: () => play() }),
+      bagEl,   // 아이템은 시작 전에도 쓸 수 있어요(시계가 가지 않을 때 모둠이 의논해서)
       rankList(false));
     redraw();
+    drawBag();
   }
 
   // ── 차례 진행 ──
@@ -187,6 +189,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     fill(teamEl, h("span", { class: `isl-stu__dot ${teamClass(team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(team)} 차례` }));
     queue = fillQueue(queue, g.cfg.pack);
     fill(side, playPanel);
+    ptsEl.after(bagEl);   // 준비 화면에 있던 가방을 경기 패널로
     say("");
     showTyped(); showQueue(); redraw(); startClock();
   }
@@ -263,11 +266,11 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   // ── 지도 ──
   function pick(i) {
     if (phase !== "play" && phase !== "ready" && phase !== "paused") return;
-    if (aiming && phase === "play") {   // 망원경으로 본 곳: 그 둘레 안개가 걷혀요
+    if (aiming && (phase === "play" || phase === "ready")) {   // 망원경으로 본 곳: 그 둘레 안개가 걷혀요
       aiming = false;
       const u = useItem(g, "scope", i);
       say(u.ok ? "망원경으로 둘레를 살펴봤어요!" : u.why, u.ok ? "win" : "");
-      save(); redraw();
+      save(); redraw(); drawBag();
       return;
     }
     picked = picked === i ? -1 : i;
@@ -278,7 +281,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     if (!g) return;
     const team = phase === "end" ? null : teamOf(g);
     const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups, zoom: ZOOM, nameOf: tn,
-      boxes: g.boxes, extend: team !== null && phase !== "ready" && !!g.cur?.extend });
+      boxes: g.boxes, extend: team !== null && !!g.cur?.extend });
     actions = r.actions;
     if (team !== null) {
       const me = standings(g).find((x) => x.team === team);
@@ -295,12 +298,12 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     fill(bagEl, ...list.map((x) => h("button", {
       class: `ss-btn ss-btn--sm isl-turn__item${on[x.id] ? " is-on" : ""}`, type: "button", title: x.tip,
       text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 사용 중`) : `${x.name} ${bag[x.id]}`,
-      disabled: phase !== "play" || (on[x.id] && x.id !== "scope"),
+      disabled: (phase !== "play" && phase !== "ready") || (on[x.id] && x.id !== "scope"),
       onclick: () => {
-        if (x.id === "scope") { aiming = !aiming; say(aiming ? "지도에서 보고 싶은 먼 곳을 눌러요." : ""); redraw(); return; }
+        if (x.id === "scope") { aiming = !aiming; say(aiming ? "지도에서 보고 싶은 먼 곳을 눌러요." : ""); redraw(); drawBag(); return; }
         const u = useItem(g, x.id);
         say(u.ok ? (x.id === "step" ? "이번 차례는 한 칸 더 멀리 갈 수 있어요!" : "이번 차례는 정답이 두 개씩 쌓여요!") : u.why, u.ok ? "win" : "");
-        save(); redraw();
+        save(); redraw(); drawBag();
       } })));
   }
   function showTarget() {
@@ -311,7 +314,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const team = teamOf(g);
     const rv = picked >= 0 && act && g.map.k[picked] === LAND && act.kind !== "fog"
       ? Object.entries(g.st[picked].p).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1]) : [];
-    rivalEl.textContent = rv.length ? `같이 노리는 모둠: ${rv.map(([t, n]) => `${tn(t)} ${n}개`).join(" · ")}` : "";
+    rivalEl.textContent = rv.length ? `같이 노리는 모둠: ${rv.map(([t, n]) => `${tn(t).replace(/ 모둠$/, "")} ${n}`).join(" · ")}` : "";
     rivalEl.hidden = !rv.length;
     if (!act) { targetTitle.textContent = "지도에서 갈 곳을 눌러요"; targetTip.textContent = "점선 칸이 지금 도전할 수 있는 칸이에요"; meter.hidden = true; return; }
     if (act.kind === "none") { targetTitle.textContent = tileName(g.map, picked); targetTip.textContent = act.why || ""; meter.hidden = true; return; }
