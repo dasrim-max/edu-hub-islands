@@ -161,6 +161,13 @@ export function teamView(map, st, team) {
   return { known, reach, base, g };
 }
 
+/** 아이템 "한 칸 더"(차례 경기): 도전할 수 있는 칸을 한 고리 더 넓힌 view */
+export function widenReach(view) {
+  const reach = view.reach.slice();
+  view.reach.forEach((v, i) => { if (v) view.g.nb[i].forEach((y) => { reach[y] = 1; }); });
+  return { ...view, reach };
+}
+
 /**
  * 팀이 이 칸을 누르면 할 수 있는 일. view 는 teamView 결과(여러 번 부를 때 한 번만 만들려고).
  * → { kind: "fog"|"route"|"flag"|"capture"|"light", cost, have } 또는 { kind: "none", why }

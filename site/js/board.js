@@ -4,7 +4,7 @@
 //   team  : 학생 화면이면 우리 팀 번호(안개·도전 칸을 우리 팀 눈으로), 교사 화면이면 null(안개 없이 전체)
 //   labels: 항구 이름표 [{ team, text }] (교사 화면: "1모둠", "7번")
 // 그림(나무·깃발 등)은 img/art.svg 의 symbol, 색은 css/islands-art.css. 글자는 모두 textContent 로 넣는다.
-import { HOME, LAND, SEA, VORTEX, actionFor, grid, teamView } from "./rules.js";
+import { HOME, LAND, SEA, VORTEX, actionFor, grid, teamView, widenReach } from "./rules.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ART = new URL("../img/art.svg", import.meta.url).href;
@@ -49,16 +49,17 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
   svg.addEventListener("keydown", onKey);
 
   /**
-   * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
+   * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), boxes(미스터리 상자 칸, 차례 경기), extend(한 칸 더), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
    * 돌려주는 값: { actions: 칸마다 할 수 있는 일(학생 화면) }
    */
-  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠` }) {
+  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false }) {
     const { g, pos, order } = geometry(map.R);
     const n = g.cells.length;
     const student = team !== null && team !== undefined;
-    const view = student ? teamView(map, st, team) : null;
+    const view = student ? (extend ? widenReach(teamView(map, st, team)) : teamView(map, st, team)) : null;
+    const boxSet = new Set(boxes);
     const acts = student ? st.map((_, i) => actionFor(map, st, team, i, now, view)) : null;
-    const key = JSON.stringify([map.seed, map.R, zoom, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind)]);
+    const key = JSON.stringify([map.seed, map.R, zoom, boxes, extend, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind)]);
     if (key === lastKey) return { actions: acts };
     lastKey = key;
     lastTeams = teams;
@@ -76,7 +77,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       if (student && !known && !frontier) {
         // 먼 안개: 판 둘레를 채우는 구름만(누를 수 없음)
         const { x, y } = pos[i], top = y - 10;
-        frag.append(el("g", { "aria-hidden": "true" },
+        frag.append(el("g", { class: "isl-cell isl-cell--far", "data-i": i, "aria-hidden": "true" },
           el("polygon", { class: "isl-side-a--fog", points: quad(vtx(x, top, 1), vtx(x, top, 2), 18) }),
           el("polygon", { class: "isl-side-b--fog", points: quad(vtx(x, top, 2), vtx(x, top, 3), 18) }),
           el("polygon", { class: "isl-top isl-top--fog", points: hexPts(x, top) }),
@@ -107,6 +108,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         }
       } else {
         if (kind === VORTEX) gEl.append(use("vortex", x, top));
+        if (boxSet.has(i)) gEl.append(use("box", x, top));   // 미스터리 상자: 항로를 그으면 아이템
         if ((student && t.rt.includes(team)) || (!student && t.rt.length)) gEl.append(use("route", x, top));
       }
       if (student && act.kind !== "none" && i !== picked) gEl.append(el("polygon", { class: "isl-reach", points: hexPts(x, top, 0.84) }));
@@ -154,10 +156,10 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         el("polygon", { points: `${f(x - 8)},${f(top - 31)} ${f(x + 8)},${f(top - 31)} ${f(x)},${f(top - 21)}` }),
         txt(s, x, top - 42, 19));
     }
-    // 같이 노리는 모둠: 말풍선 위에 그 모둠 색 이름표("구름 모둠 2")
+    // 같이 노리는 모둠: 말풍선 위에 그 모둠 색 이름표("구름 2", 모둠 이름만)
     let y = s ? top - 100 : top - 66;
     rivals.slice(0, 3).forEach(([t, n]) => {
-      const label = `${nameOf(t)} ${n}`, w = Math.max(60, label.length * 12 + 22);
+      const label = `${nameOf(t).replace(/ 모둠$/, "")} ${n}`, w = Math.max(56, label.length * 13 + 22);   // 짧게: "구름 2"
       g.append(el("g", { class: `isl-tag ${teamClass(t)}` }, el("rect", { x: f(x - w / 2), y: f(y), width: f(w), height: 28, rx: 14 }), txt(label, x, y + 20, 15)));
       y -= 32;
     });

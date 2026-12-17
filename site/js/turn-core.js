@@ -2,7 +2,7 @@
 // 전자칠판·TV 한 대를 모둠이 돌아가며 써요: 모둠 차례가 오면 정해진 시간(차례 시간) 동안 문제를 연달아 풀고,
 // 맞힌 정답은 고른 칸에 쌓여요(판 규칙은 rules.js 그대로). 모둠마다 정한 바퀴만큼 돌면 끝.
 // 보호 시간(GUARD_MS)·불빛 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
-import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking } from "./rules.js";
+import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking, rng, grid, teamView, widenReach, SEA } from "./rules.js";
 import { makeQuestion, normPack, DEFAULT_PACK } from "./problems.js";
 import { cleanName } from "./names.js";
 
@@ -19,7 +19,44 @@ export const MAP_SIZES = [
 const sizeOf = (id) => MAP_SIZES.find((x) => x.id === id) || MAP_SIZES[1];
 /** 이 설정으로 만들 지도의 칸 수 */
 export const mapCells = (cfg) => cellCount(mapRadius(cfg.groups, false, sizeOf(cfg.size).more));
-export const QUEUE = 4;   // 한꺼번에 보이는 문제 수(첫 문제를 푸는 동안 모둠원이 다음 문제를 미리 풀어요)
+export const QUEUE = 4;
+
+/** 아이템: 바다의 미스터리 상자에 항로를 그으면 하나 얻어요(모둠 가방, 자기 차례에 써요) */
+export const ITEMS = [
+  { id: "scope", name: "망원경", tip: "멀리 있는 곳을 눌러 그 둘레 안개를 걷어요" },
+  { id: "step", name: "한 칸 더", tip: "이번 차례 동안 한 칸 더 먼 곳까지 도전해요" },
+  { id: "double", name: "정답 2배", tip: "이번 차례 동안 정답 하나가 두 개로 쌓여요" },
+];
+const emptyBag = () => ({ scope: 0, step: 0, double: 0 });
+const newCur = () => ({ right: 0, wrong: 0, gained: 0, extend: false, double: false });
+
+/** 미스터리 상자 자리: 바다 칸 중 항구에서 두 칸 이상 떨어진 곳에 (모둠 수 × 2 + 2)개 */
+export function placeBoxes(map, groups, seed) {
+  const g = grid(map.R), rnd = rng((seed ^ 0x5bd1e995) >>> 0);
+  const homes = map.homes.slice(0, groups);
+  const cand = [...map.k.keys()].filter((i) => map.k[i] === SEA && homes.every((h) => g.dist(i, h) >= 2));
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  const out = [];
+  for (const i of cand) {   // 상자끼리 붙지 않게
+    if (out.length >= groups * 2 + 2) break;
+    if (out.every((x) => g.dist(x, i) >= 2)) out.push(i);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** 예전에 저장한 경기(상자·가방 없음)도 이어서 하게 채워요 */
+function upgrade(g) {
+  if (!Array.isArray(g.boxes)) g.boxes = [];
+  if (!Array.isArray(g.bag) || g.bag.length !== g.correct.length) g.bag = g.correct.map(() => emptyBag());
+  g.cur = { ...newCur(), ...(g.cur || {}) };
+  return g;
+}
+
+/** 지금 모둠이 보는 판(한 칸 더를 쓰면 도전할 수 있는 칸이 넓어져요) */
+export function viewOf(g, team = teamOf(g)) {
+  const v = teamView(g.map, g.st, team);
+  return team === teamOf(g) && g.cur.extend ? widenReach(v) : v;
+}   // 한꺼번에 보이는 문제 수(첫 문제를 푸는 동안 모둠원이 다음 문제를 미리 풀어요)
 
 const pickOf = (list, v, d) => (list.includes(Number(v)) ? Number(v) : d);
 
@@ -51,8 +88,10 @@ export function newGame(cfgIn, seed = Math.floor(Math.random() * 2 ** 31)) {
     ms: 0,                   // 경기 시계(차례가 진행된 시간의 합)
     correct: Array(cfg.groups).fill(0),
     wrong: Array(cfg.groups).fill(0),
+    boxes: placeBoxes(map, cfg.groups, seed),   // 아직 안 연 미스터리 상자 칸
+    bag: Array.from({ length: cfg.groups }, emptyBag),   // 모둠 가방 { scope, step, double }
     last: null,              // 지난 차례 요약 { team, right, wrong, gained }
-    cur: { right: 0, wrong: 0, gained: 0 },
+    cur: newCur(),           // 이번 차례 { right, wrong, gained, extend(한 칸 더), double(정답 2배) }
   };
 }
 
@@ -64,7 +103,7 @@ export const isOver = (g) => g.turn >= totalTurns(g);
 /** 저장해 둔 값이 이 판 규칙으로 이어 할 수 있는 모양인지 */
 export function validGame(g) {
   return !!g && g.v === 1 && g.map && Array.isArray(g.st) && g.st.length === g.map.k.length
-    && Number.isInteger(g.turn) && g.turn >= 0 && Array.isArray(g.correct) && g.correct.length === normTurnCfg(g.cfg).groups;
+    && Number.isInteger(g.turn) && g.turn >= 0 && Array.isArray(g.correct) && g.correct.length === normTurnCfg(g.cfg).groups && !!upgrade(g);
 }
 
 /** 문제 줄(QUEUE 개) 채우기 */
@@ -76,18 +115,57 @@ export function fillQueue(queue, pack, rnd = Math.random) {
 
 /**
  * 지금 모둠이 칸 idx 를 골라 둔 채 답을 냈을 때. right = 맞혔는지.
- * → { right, applied, kind, done, gained, why }  (g 를 직접 고쳐요)
+ * → { right, applied, kind, done, gained, why, found(상자에서 얻은 아이템 id), twice(정답 2배로 두 번 쌓임) }  (g 를 직접 고쳐요)
  */
-export function answer(g, idx, right) {
+export function answer(g, idx, right, rnd = Math.random) {
+  upgrade(g);
   const team = teamOf(g);
   if (!right) { g.wrong[team] += 1; g.cur.wrong += 1; return { right: false, applied: false }; }
   g.correct[team] += 1; g.cur.right += 1;
-  const act = idx >= 0 ? actionFor(g.map, g.st, team, idx, g.ms) : { kind: "none", why: "먼저 지도에서 갈 곳을 골라요." };
+  const view = viewOf(g, team);
+  let act = idx >= 0 ? actionFor(g.map, g.st, team, idx, g.ms, view) : { kind: "none", why: "먼저 지도에서 갈 곳을 골라요." };
   if (act.kind === "none") return { right: true, applied: false, kind: "none", why: act.why };
-  const r = hit(g.map, g.st[idx], team, act, idx, g.ms);
+  const kind = act.kind;
+  let r = hit(g.map, g.st[idx], team, act, idx, g.ms);
   g.st[idx] = r.tile;
+  let twice = false;
+  if (g.cur.double && !r.done) {   // 정답 2배: 같은 칸에 한 번 더
+    act = actionFor(g.map, g.st, team, idx, g.ms, viewOf(g, team));
+    if (act.kind === kind) { r = hit(g.map, g.st[idx], team, act, idx, g.ms); g.st[idx] = r.tile; twice = true; }
+  }
   if (r.gained) g.cur.gained += 1;
-  return { right: true, applied: true, kind: act.kind, done: r.done, gained: r.gained };
+  let found = null;
+  if (r.done && kind === "route" && g.boxes.includes(idx)) {   // 미스터리 상자 열기
+    g.boxes = g.boxes.filter((x) => x !== idx);
+    found = ITEMS[Math.floor(rnd() * ITEMS.length)].id;
+    g.bag[team][found] += 1;
+  }
+  return { right: true, applied: true, kind, done: r.done, gained: r.gained, found, twice };
+}
+
+/**
+ * 아이템 쓰기(지금 차례 모둠). target = 망원경으로 볼 칸.
+ * → { ok, why }  망원경: 그 칸과 둘레 두 고리의 안개를 걷어요. 한 칸 더·정답 2배: 이번 차례 끝까지
+ */
+export function useItem(g, id, target = -1) {
+  upgrade(g);
+  const team = teamOf(g), bag = g.bag[team];
+  if (!ITEMS.some((x) => x.id === id)) return { ok: false, why: "없는 아이템이에요." };
+  if (!(bag[id] > 0)) return { ok: false, why: "가방에 없어요." };
+  if (id === "scope") {
+    if (!(target >= 0 && target < g.st.length)) return { ok: false, why: "망원경으로 볼 곳을 눌러요." };
+    const gr = grid(g.map.R);
+    const ring = new Set([target, ...gr.nb[target]]);   // 이 칸들을 "걷은 안개"로 → 한 고리 더 둘레까지 보여요
+    ring.forEach((i) => { const t = g.st[i]; if (!t.sn.includes(team)) g.st[i] = { ...t, sn: [...t.sn, team] }; });
+  } else if (id === "step") {
+    if (g.cur.extend) return { ok: false, why: "이번 차례에 벌써 쓰고 있어요." };
+    g.cur.extend = true;
+  } else {
+    if (g.cur.double) return { ok: false, why: "이번 차례에 벌써 쓰고 있어요." };
+    g.cur.double = true;
+  }
+  bag[id] -= 1;
+  return { ok: true };
 }
 
 /** 차례 시계: 진행된 ms 만큼 경기 시계를 앞으로, 남은 시간은 줄여요. 남은 시간이 0 이면 true */
@@ -99,8 +177,8 @@ export function advance(g, ms) {
 
 /** 다음 모둠 차례로 */
 export function nextTurn(g) {
-  g.last = { team: teamOf(g), ...g.cur };
-  g.cur = { right: 0, wrong: 0, gained: 0 };
+  g.last = { team: teamOf(g), right: g.cur.right, wrong: g.cur.wrong, gained: g.cur.gained };
+  g.cur = newCur();
   g.turn += 1;
   g.left = g.cfg.sec * 1000;
   return !isOver(g);

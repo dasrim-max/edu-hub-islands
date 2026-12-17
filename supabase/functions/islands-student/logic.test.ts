@@ -277,3 +277,42 @@ test("차례 경기 지도 크기: 작게 < 보통 < 넓게 < 아주 넓게, 기
   // 서버 쪽 기본 지도는 그대로(grow 없음 = 예전과 같은 지도)
   assert.deepEqual(R.generateMap({ teams: 4, seed: 5 }), R.generateMap({ teams: 4, seed: 5, grow: 0 }));
 });
+
+test("차례 경기 미스터리 상자·아이템: 상자 자리, 항로로 열기, 망원경·한 칸 더·정답 2배", () => {
+  const g = T.newGame({ groups: 4 }, 21);
+  const G = R.grid(g.map.R);
+  assert.ok(g.boxes.length >= 6 && g.boxes.length <= 10, `${g.boxes.length}`);
+  for (const b of g.boxes) {
+    assert.equal(g.map.k[b], R.SEA);
+    assert.ok(g.map.homes.slice(0, 4).every((h) => G.dist(b, h) >= 2));
+  }
+  assert.deepEqual(T.newGame({ groups: 4 }, 21).boxes, g.boxes);   // 같은 씨앗이면 같은 자리
+  // 상자 칸에 항로를 다 그으면 아이템 하나
+  const box = g.boxes[0];
+  g.st[box] = { ...g.st[box], sn: [0] };
+  G.nb[box].forEach((y) => { g.st[y] = { ...g.st[y], rt: [0] }; });   // 둘레에 우리 항로(맞닿게)
+  const r = T.answer(g, box, true, () => 0);
+  assert.equal(r.done, true); assert.equal(r.found, "scope");
+  assert.ok(!g.boxes.includes(box)); assert.equal(g.bag[0].scope, 1);
+  // 망원경: 고른 칸과 둘레가 보여요
+  const far = [...g.map.k.keys()].find((i) => G.dist(i, g.map.homes[0]) >= 6);
+  assert.equal(T.viewOf(g).known[far], 0);
+  assert.equal(T.useItem(g, "scope", far).ok, true);
+  assert.equal(T.viewOf(g).known[far], 1); assert.equal(g.bag[0].scope, 0);
+  assert.equal(T.useItem(g, "scope", far).ok, false);
+  // 한 칸 더: 도전할 수 있는 칸이 넓어져요
+  g.bag[0].step = 1;
+  const before = T.viewOf(g).reach.reduce((a, b) => a + b, 0);
+  assert.equal(T.useItem(g, "step").ok, true);
+  assert.ok(T.viewOf(g).reach.reduce((a, b) => a + b, 0) > before);
+  assert.equal(T.useItem(g, "step").ok, false);   // 가방에 없음
+  // 정답 2배: 섬 칸에 한 번에 두 개
+  g.bag[0].double = 1; T.useItem(g, "double");
+  const v = T.viewOf(g);
+  const isl = [...g.map.k.keys()].find((i) => g.map.k[i] === R.LAND && v.reach[i] && v.known[i] && g.st[i].o < 0 && R.baseCost(g.map, i) >= 4);
+  if (isl !== undefined) { const r2 = T.answer(g, isl, true); assert.equal(r2.twice, true); assert.equal(g.st[isl].p[0], 2); }
+  // 다음 차례에는 효과가 꺼져요, 예전 저장(가방 없음)도 이어 하기
+  T.nextTurn(g); assert.equal(g.cur.extend, false); assert.equal(g.cur.double, false);
+  const old = T.newGame({ groups: 2 }, 5); delete old.bag; delete old.boxes;
+  assert.ok(T.validGame(old)); assert.equal(old.bag.length, 2);
+});

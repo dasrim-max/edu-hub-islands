@@ -7,7 +7,7 @@ import { h, fill, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } fro
 import { OPS, LEVELS, isRight } from "./problems.js";
 import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
-import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
+import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
 import { ask, errorBox } from "/shared/dialog.js";
 import { local } from "/shared/local.js";
@@ -86,7 +86,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     fill(root, h("div", { class: "isl-turn__setup" }, h("div", { class: "isl-turn__left" },
       h("header", { class: "isl-head" }, tools,
         h("h1", { class: "isl-title", text: guest ? `${APP_NAME} 체험판` : "한 대로 차례 경기" }),
-        h("p", { class: "isl-desc", text: "전자칠판이나 TV 한 대로 모둠이 돌아가며 해요. 차례가 오면 정해진 시간 동안 문제를 풀어 안개를 걷고, 항로를 긋고, 섬에 깃발을 꽂아요. 로그인 없이 이 기기에서만 돌아가요." })),
+        h("p", { class: "isl-desc", text: "전자칠판이나 TV 한 대로 모둠이 돌아가며 해요. 차례가 오면 정해진 시간 동안 문제를 풀어 안개를 걷고, 항로를 긋고, 섬에 깃발을 꽂아요. 바다의 ? 상자에 항로를 그으면 아이템(망원경·한 칸 더·정답 2배)을 얻어요. 로그인 없이 이 기기에서만 돌아가요." })),
       canResume ? h("div", { class: "isl-box isl-turn__resume" },
         h("p", { text: `하던 경기가 있어요 · ${resume.cfg.groups}모둠 · ${roundOf(resume)}바퀴째 ${teamName(resume.cfg.names, teamOf(resume))} 차례` }),
         h("div", { class: "isl-row" },
@@ -130,7 +130,9 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   // 차례 중 패널
   const teamEl = h("p", { class: "isl-turn__team" });
   const timeEl = h("span", { class: "isl-turn__time", "aria-label": "남은 시간" });
-  const ptsEl = h("p", { class: "isl-turn__pts" });      // 지금 우리 모둠 점수
+  const ptsEl = h("p", { class: "isl-turn__pts" });
+  const bagEl = h("div", { class: "isl-turn__bag", role: "group", "aria-label": "모둠 아이템 가방" });   // 미스터리 상자에서 얻은 아이템
+  let aiming = false;   // 망원경: 볼 곳을 고르는 중      // 지금 우리 모둠 점수
   const rivalEl = h("p", { class: "isl-stu__tip isl-turn__rival" });   // 같은 칸을 노리는 모둠
   const targetTitle = h("p", { class: "isl-stu__target" });
   const targetTip = h("p", { class: "isl-stu__tip" });
@@ -145,7 +147,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     keyBtn("0"),
     h("button", { class: "isl-key isl-key--ok", type: "button", text: "확인", onclick: () => submit() }));
   const playPanel = h("div", { class: "isl-turn__play" },
-    h("div", { class: "isl-turn__teamrow" }, teamEl, timeEl), ptsEl, targetTitle, targetTip, rivalEl, meter, qList, ansEl, keys, feedback);
+    h("div", { class: "isl-turn__teamrow" }, teamEl, timeEl), ptsEl, bagEl, targetTitle, targetTip, rivalEl, meter, qList, ansEl, keys, feedback);
 
   function start(game) {
     g = game;
@@ -162,7 +164,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function ready() {
     phase = "ready";
     stopClock();
-    picked = -1; typed = "";
+    picked = -1; typed = ""; aiming = false;
     const team = teamOf(g);
     onTitle(`${tn(team)} 차례`);
     pauseBtn.hidden = true;
@@ -239,12 +241,14 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     typed = ""; showTyped();
     queue = fillQueue(queue, g.cfg.pack);
     showQueue();
-    if (!r.right) say(`아까워요. ${q.t} = ${q.a}`, "miss");
+    const itemName = (id) => ITEMS.find((x) => x.id === id)?.name || "";
+    if (r.found) say(`미스터리 상자! ${itemName(r.found)} 아이템을 얻었어요`, "win");
+    else if (!r.right) say(`아까워요. ${q.t} = ${q.a}`, "miss");
     else if (!r.applied) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
     else if (r.done) {
       say({ fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "불빛이 가득해요!" }[r.kind] || "정답이에요!", "win");
       if (r.kind !== "light") picked = -1;
-    } else say("정답이에요!", "ok");
+    } else say(r.twice ? "정답 2배! 두 개가 쌓였어요" : "정답이에요!", "ok");
     save();
     redraw();
   }
@@ -259,6 +263,13 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   // ── 지도 ──
   function pick(i) {
     if (phase !== "play" && phase !== "ready" && phase !== "paused") return;
+    if (aiming && phase === "play") {   // 망원경으로 본 곳: 그 둘레 안개가 걷혀요
+      aiming = false;
+      const u = useItem(g, "scope", i);
+      say(u.ok ? "망원경으로 둘레를 살펴봤어요!" : u.why, u.ok ? "win" : "");
+      save(); redraw();
+      return;
+    }
     picked = picked === i ? -1 : i;
     redraw();
   }
@@ -266,18 +277,37 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function redraw() {
     if (!g) return;
     const team = phase === "end" ? null : teamOf(g);
-    const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups, zoom: ZOOM, nameOf: tn });
+    const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups, zoom: ZOOM, nameOf: tn,
+      boxes: g.boxes, extend: team !== null && phase !== "ready" && !!g.cur?.extend });
     actions = r.actions;
     if (team !== null) {
       const me = standings(g).find((x) => x.team === team);
       ptsEl.textContent = me ? `지금 ${me.score}점 · 땅 ${me.tiles}칸 · ${me.rank}위` : "";
     }
-    if (phase === "play" || phase === "paused") showTarget();
+    if (phase === "play" || phase === "paused") { drawBag(); showTarget(); }
+  }
+  /** 가방: 가진 아이템 단추(누르면 바로 쓰기, 망원경은 볼 곳 고르기). 없으면 얻는 방법 안내 */
+  function drawBag() {
+    const team = teamOf(g), bag = g.bag?.[team] || {};
+    const on = { step: !!g.cur?.extend, double: !!g.cur?.double, scope: aiming };
+    const list = ITEMS.filter((x) => bag[x.id] > 0 || on[x.id]);
+    if (!list.length) { fill(bagEl, h("span", { class: "isl-hint", text: "바다의 ? 상자에 항로를 그으면 아이템을 얻어요" })); return; }
+    fill(bagEl, ...list.map((x) => h("button", {
+      class: `ss-btn ss-btn--sm isl-turn__item${on[x.id] ? " is-on" : ""}`, type: "button", title: x.tip,
+      text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 사용 중`) : `${x.name} ${bag[x.id]}`,
+      disabled: phase !== "play" || (on[x.id] && x.id !== "scope"),
+      onclick: () => {
+        if (x.id === "scope") { aiming = !aiming; say(aiming ? "지도에서 보고 싶은 먼 곳을 눌러요." : ""); redraw(); return; }
+        const u = useItem(g, x.id);
+        say(u.ok ? (x.id === "step" ? "이번 차례는 한 칸 더 멀리 갈 수 있어요!" : "이번 차례는 정답이 두 개씩 쌓여요!") : u.why, u.ok ? "win" : "");
+        save(); redraw();
+      } })));
   }
   function showTarget() {
     const act = picked >= 0 ? actions?.[picked] : null;
     const can = !!act && act.kind !== "none" && phase === "play";
     keys.querySelectorAll("button").forEach((b) => { b.disabled = !can; });
+    if (aiming) { targetTitle.textContent = "망원경: 보고 싶은 먼 곳을 눌러요"; targetTip.textContent = "누른 곳과 그 둘레의 안개가 걷혀요"; meter.hidden = true; rivalEl.hidden = true; return; }
     const team = teamOf(g);
     const rv = picked >= 0 && act && g.map.k[picked] === LAND && act.kind !== "fog"
       ? Object.entries(g.st[picked].p).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1]) : [];
