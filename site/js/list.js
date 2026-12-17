@@ -64,14 +64,17 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   const classHint = h("p", { class: "isl-hint", text: "반별 경기는 쌤허브에 소속 학교를 등록한 선생님만 열 수 있어요. 만든 뒤 학년 코드를 같은 학교 선생님께 알려 주세요." });
   function sync() { groupRow.hidden = mode === "solo" || mode === "class"; classHint.hidden = mode !== "class"; modeHint.textContent = modeOf(mode).hint; }
   sync();
+  // 항목 사이 연한 회색 줄: 패널 높이가 화면에 맞춰 늘어나면 줄이 빈 곳 가운데에 오도록 따로 둬요
+  const sep = () => h("hr", { class: "isl-home__sep", "aria-hidden": "true" });
   fill(setEl,
     h("p", { class: "isl-desc", text: "정답을 모아 안개 바다를 걷고 섬을 차지해요. 정하고 경기 만들기를 누르면 가운데에 경기가 생겨요." }),
     modeBox,
     // 탭 아래 설정은 한 구역(패널)으로 묶어 보여요
     h("div", { class: "isl-form isl-home__panel" },
       h("div", { class: "isl-home__hints" }, modeHint, classHint),
-      groupRow,
+      sep(), groupRow, sep(),
       h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
+      sep(),
       // 경기 시간과 만들기 단추는 한 줄(태블릿 한 화면에 들어가게)
       h("div", { class: "isl-home__last" },
         h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 시간" }), timeBox),

@@ -455,3 +455,18 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
   .isl-home__set .isl-radio small { font-size: 12px; }
   .isl-home__make { min-height: 44px; font-size: 17px; padding: 0 20px; }
 }
+
+/* 태블릿·PC(861px 이상): 설정 구역(패널) 아래쪽을 화면 아래쪽에 맞춰요.
+   개인별·모둠별·반별을 바꿔도 패널 크기와 맨 아래 줄(경기 시간·경기 만들기) 자리가 그대로이고,
+   항목은 그 안에 고르게 나눠 놓아요(운영 교사 규칙: 아래쪽 구역은 태블릿 화면 아래쪽에 맞춘다, 2026-12-17) */
+.isl-home__sep { display: none; }   /* 휴대폰: 줄은 항목 아래 테두리로(아래 861px 이상에서만 hr) */
+@media (min-width: 861px) {
+  .isl-home3 { min-height: calc(100dvh - 26px); }
+  .isl-home__set { display: flex; flex-direction: column; }
+  .isl-home__set > .isl-home__panel { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 0; }
+  /* 항목 사이 줄은 따로 둔 hr: 남는 높이를 줄 위아래에 똑같이 나눠요 */
+  .isl-home__set > .isl-home__panel > .isl-home__hints, .isl-home__set > .isl-home__panel > .isl-field { padding-bottom: 0; border-bottom: 0; }
+  .isl-home__sep { display: block; flex: 0 0 auto; width: 100%; height: 0; margin: 6px 0; border: 0; border-top: 1px solid var(--ap-sep); }
+  .isl-home__set > .isl-home__panel > [hidden] + .isl-home__sep { display: none; }
+  .isl-home__set > .isl-home__panel > .isl-formerr:empty { display: none; }
+}
