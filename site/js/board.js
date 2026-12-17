@@ -66,10 +66,23 @@ const waveAt = (map, i) => ((i * 40503 + map.seed * 13) >>> 0) % 3 === 0;
 
 /** 이 칸에 다른 모둠이 모은 정답 [[팀, 수]] (많은 순) */
 const rivalsOf = (t, team) => Object.entries(t?.p || {}).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-/** 교사 화면(진행 중): 어느 모둠이든 찾아낸 칸만 1. 아직 아무도 못 찾은 곳은 구름으로 가려요(TV 로 섬 위치가 미리 보이지 않게) */
+/**
+ * 교사 화면(진행 중): 모둠이 실제로 연 곳만 1. 처음에는 각 모둠 항구만 보이고 나머지는 구름(TV 로 섬 위치가 미리 보이지 않게).
+ * 모둠이 안개를 걷은 칸·항로·차지한 땅과 그 바로 옆(학생 화면에도 보이는 섬)이 하나씩 나타나요.
+ * 항구 둘레 처음부터 보이는 곳(HOME_VIEW)은 교사 화면에서는 가려요.
+ */
 export function seenByAny(map, st, teams) {
+  const g = grid(map.R);
   const out = new Uint8Array(st.length);
-  for (const t of teams) teamView(map, st, t).known.forEach((v, i) => { if (v) out[i] = 1; });
+  for (const team of teams) {
+    const home = map.homes[team];
+    if (home !== undefined) out[home] = 1;
+    for (let i = 0; i < st.length; i++) {
+      const t = st[i];
+      if (i === home) continue;
+      if (t.o === team || t.rt.includes(team) || t.sn.includes(team)) { out[i] = 1; g.nb[i].forEach((y) => { out[y] = 1; }); }
+    }
+  }
   return out;
 }
 export const teamClass = (t) => `isl-t${((t % TEAM_COLORS) + TEAM_COLORS) % TEAM_COLORS}`;
@@ -120,7 +133,8 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     const shown = [];
     const labelOf = new Map(labels.map((x) => [map.homes[x.team], x]));
     for (const i of order) {
-      if (typeof i === "object") { frag.append(edgeCell(i, edgeLand(map, i))); continue; }   // 판 밖: 폭풍우 너머 섬·대륙
+      // 판 밖: 폭풍우 너머 섬·대륙. 교사 화면 진행 중(seen)에는 섬처럼 보여 헷갈리니 폭풍 바다만
+      if (typeof i === "object") { frag.append(edgeCell(i, seen ? 0 : edgeLand(map, i))); continue; }
       const t = st[i];
       const homeOf = map.homes.indexOf(i);
       const kind = map.k[i] === HOME && homeOf >= teams ? SEA : map.k[i];   // 아무도 쓰지 않는 항구(개인 경기 남는 자리)은 바다로
