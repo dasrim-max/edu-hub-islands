@@ -7,7 +7,7 @@ import { h, fill, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } fro
 import { OPS, LEVELS, isRight } from "./problems.js";
 import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
-import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
+import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
 import { ask, errorBox } from "/shared/dialog.js";
 import { openRelay, isCode } from "./relay.js";
@@ -322,6 +322,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       say({ fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발이 높이 올라갔어요!" }[r.kind] || "정답이에요!", "win");
       picked = -1;   // 깃발을 다 올린 칸도 내려놓아요
     } else say(r.twice ? "정답 2배! 두 개가 쌓였어요" : "정답이에요!", "ok");
+    if (r.far && !r.found) say("한 칸 더! 먼 곳까지 갔어요", "win");
     save();
     redraw();
   }
@@ -352,7 +353,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     if (!g) return;
     const team = phase === "end" ? null : teamOf(g);
     const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups, zoom: ZOOM, nameOf: tn,
-      boxes: g.boxes, extend: team !== null && !!g.cur?.extend });
+      boxes: g.boxes, extend: team !== null && armedOf(g, team).step });
     actions = r.actions;
     pushState();
     if (team !== null) {
@@ -364,17 +365,17 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   /** 가방: 가진 아이템 단추(누르면 바로 쓰기, 망원경은 볼 곳 고르기). 없으면 얻는 방법 안내 */
   function drawBag() {
     const team = teamOf(g), bag = g.bag?.[team] || {};
-    const on = { step: !!g.cur?.extend, double: !!g.cur?.double, scope: aiming };
+    const armed = armedOf(g, team), on = { step: armed.step, double: armed.double, scope: aiming };
     const list = ITEMS.filter((x) => bag[x.id] > 0 || on[x.id]);
     if (!list.length) { fill(bagEl, h("span", { class: "isl-hint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
     fill(bagEl, ...list.map((x) => h("button", {
       class: `ss-btn ss-btn--sm isl-turn__item${on[x.id] ? " is-on" : ""}`, type: "button", title: x.tip,
-      text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 사용 중`) : `${x.name} ${bag[x.id]}`,
+      text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 준비됨`) : `${x.name} ${bag[x.id]}`,
       disabled: (phase !== "play" && phase !== "ready") || (on[x.id] && x.id !== "scope"),
       onclick: () => {
         if (x.id === "scope") { aiming = !aiming; say(aiming ? "지도에서 보고 싶은 먼 곳을 눌러요." : ""); redraw(); drawBag(); return; }
         const u = useItem(g, x.id);
-        say(u.ok ? (x.id === "step" ? "이번 차례는 한 칸 더 멀리 갈 수 있어요!" : "이번 차례는 정답이 두 개씩 쌓여요!") : u.why, u.ok ? "win" : "");
+        say(u.ok ? ITEM_READY[x.id] : u.why, u.ok ? "win" : "");
         save(); redraw(); drawBag();
       } })));
     pushPanel();

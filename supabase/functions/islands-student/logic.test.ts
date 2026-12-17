@@ -278,7 +278,7 @@ test("차례 경기 지도 크기: 작게 < 보통 < 넓게 < 아주 넓게, 기
   assert.deepEqual(R.generateMap({ teams: 4, seed: 5 }), R.generateMap({ teams: 4, seed: 5, grow: 0 }));
 });
 
-test("차례 경기 미스터리 상자·아이템: 상자 자리, 항로로 열기, 망원경·한 칸 더·정답 2배", () => {
+test("차례 경기 유리병 편지·아이템: 병 자리, 항로로 열기, 망원경·한 칸 더·정답 2배", () => {
   const g = T.newGame({ groups: 4 }, 21);
   const G = R.grid(g.map.R);
   assert.ok(g.boxes.length >= 6 && g.boxes.length <= 10, `${g.boxes.length}`);
@@ -310,9 +310,20 @@ test("차례 경기 미스터리 상자·아이템: 상자 자리, 항로로 열
   g.bag[0].double = 1; T.useItem(g, "double");
   const v = T.viewOf(g);
   const isl = [...g.map.k.keys()].find((i) => g.map.k[i] === R.LAND && v.reach[i] && v.known[i] && g.st[i].o < 0 && R.baseCost(g.map, i) >= 4);
-  if (isl !== undefined) { const r2 = T.answer(g, isl, true); assert.equal(r2.twice, true); assert.equal(g.st[isl].p[0], 2); }
-  // 다음 차례에는 효과가 꺼져요, 예전 저장(가방 없음)도 이어 하기
-  T.nextTurn(g); assert.equal(g.cur.extend, false); assert.equal(g.cur.double, false);
+  assert.ok(isl !== undefined);
+  const r2 = T.answer(g, isl, true); assert.equal(r2.twice, true); assert.equal(g.st[isl].p[0], 2);
+  assert.equal(T.armedOf(g).double, false);   // 한 번 쓰면 꺼져요
+  const r3 = T.answer(g, isl, true); assert.equal(r3.twice, false); assert.equal(g.st[isl].p[0], 3);
+  // 한 칸 더(한 번): 먼 바다 칸 하나에 항로를 다 그으면 꺼져요. 안 쓴 채 차례가 끝나도 남아요
+  assert.equal(T.armedOf(g).step, true);
+  T.nextTurn(g); for (let i = 1; i < 4; i++) T.nextTurn(g);   // 한 바퀴 돌아 다시 0모둠
+  assert.equal(T.armedOf(g, 0).step, true);
+  const base = R.teamView(g.map, g.st, 0), wide = T.viewOf(g);
+  const sea = [...g.map.k.keys()].find((i) => g.map.k[i] === R.SEA && wide.reach[i] && !base.reach[i] && wide.known[i] && !g.st[i].rt.includes(0));
+  assert.ok(sea !== undefined);
+  const r4 = T.answer(g, sea, true); assert.equal(r4.done, true); assert.equal(r4.far, true);
+  assert.equal(T.armedOf(g, 0).step, false);
+  // 예전 저장(가방 없음)도 이어 하기
   const old = T.newGame({ groups: 2 }, 5); delete old.bag; delete old.boxes;
   assert.ok(T.validGame(old)); assert.equal(old.bag.length, 2);
 });

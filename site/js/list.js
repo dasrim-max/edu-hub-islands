@@ -1,6 +1,6 @@
 // 교사 첫 화면(세 칸): 왼쪽 경기 설정, 가운데 만든 경기(이름·시작 단추)와 지난 경기, 오른쪽 바다 그림.
 // 교사마다 열린 경기는 하나만(학생이 "앱 전체"로 들어오면 그 경기로 가요).
-import { h, fill, MODES, MINUTES, modeOf, when, friendly, fillNames, teamName } from "./common.js";
+import { h, fill, MODES, MINUTES, MIN_MINUTES, MAX_MINUTES, okMinutes, modeOf, when, friendly, fillNames, teamName } from "./common.js";
 import { OPS, LEVELS, DEFAULT_PACK, normPack, packLabel } from "./problems.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
 import { local } from "/shared/local.js";
@@ -20,10 +20,28 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   const saved = preset || store.get("last", null) || {};
   let mode = MODES.some((x) => x.id === saved.mode) ? saved.mode : "random";
   let groups = Math.min(8, Math.max(2, Number(saved.groups) || 4));
-  let minutes = MINUTES.includes(Number(saved.minutes)) ? Number(saved.minutes) : 10;
+  let minutes = okMinutes(Number(saved.minutes)) ? Number(saved.minutes) : 10;
+  let ownTime = !MINUTES.includes(minutes);   // 경기 시간 직접 입력
   const pack = normPack(saved.pack) || DEFAULT_PACK;
   const seg = (label, list, now, text, set) => h("div", { class: "isl-seg", role: "radiogroup", "aria-label": label }, list.map((v) =>
     h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-h-${label}`, value: v, checked: v === now, onchange: () => set(v) }), h("span", { text: text(v) }))));
+  // 경기 시간: 3·5·10·15·20분 단추, 또는 마지막 칸에 직접 넣기(1~60분). 칸에 쓰면 단추 선택이 풀려요
+  const ownInput = h("input", { class: "isl-home__min", type: "number", inputmode: "numeric", min: MIN_MINUTES, max: MAX_MINUTES, step: 1,
+    value: ownTime ? minutes : "", placeholder: "직접", "aria-label": `경기 시간 직접 넣기(${MIN_MINUTES}~${MAX_MINUTES}분)`,
+    oninput: () => setOwn(ownInput.value !== "") });
+  const ownWrap = h("label", { class: "isl-home__own" }, ownInput, h("span", { text: "분" }));
+  const timeSeg = h("div", { class: "isl-seg isl-home__time", role: "radiogroup", "aria-label": "경기 시간" },
+    MINUTES.map((v) => h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-h-time", value: v, checked: !ownTime && v === minutes,
+      onchange: () => { minutes = v; ownInput.value = ""; setOwn(false); } }), h("span", { text: `${v}분` }))),
+    ownWrap);
+  function setOwn(on) {
+    ownTime = on;
+    ownWrap.classList.toggle("is-on", on);
+    if (on) timeSeg.querySelectorAll("input[type=radio]").forEach((r) => { r.checked = false; });
+    else if (!timeSeg.querySelector("input[type=radio]:checked")) timeSeg.querySelector(`input[value="${MINUTES.includes(minutes) ? minutes : 10}"]`).checked = true;
+  }
+  setOwn(ownTime);
+  const timeBox = timeSeg;
   // 참여 방식: 맨 위 탭(개인별 · 모둠별 · 반별). 모둠별은 아래에서 랜덤 / 선생님이 정하기
   const TABS = [{ id: "solo", label: "개인별" }, { id: "group", label: "모둠별" }, { id: "class", label: "반별" }];
   const tabOf = (m) => (m === "random" || m === "pick" ? "group" : m);
@@ -56,7 +74,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
       h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
       // 경기 시간과 만들기 단추는 한 줄(태블릿 한 화면에 들어가게)
       h("div", { class: "isl-home__last" },
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 시간" }), seg("경기 시간", MINUTES, minutes, (n) => `${n}분`, (n) => { minutes = n; })),
+        h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 시간" }), timeBox),
         okBtn),
       err));
 
@@ -111,6 +129,11 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     fill(err);
     const p = normPack({ ops: [...opsBox.querySelectorAll("input:checked")].map((x) => x.value), levels: [...lvBox.querySelectorAll("input:checked")].map((x) => Number(x.value)) });
     if (!p) { fill(err, errorBox("셈(덧셈·뺄셈)과 수준을 하나 이상 골라 주세요.")); return; }
+    if (ownTime) {
+      const n = Number(ownInput.value);
+      if (!okMinutes(n)) { fill(err, errorBox(`경기 시간은 ${MIN_MINUTES}분에서 ${MAX_MINUTES}분 사이로 넣어 주세요.`)); ownInput.focus(); return; }
+      minutes = n;
+    }
     const joined = matches.find((m) => m.status !== "ended" && m.teacher_id && m.teacher_id !== api.uid);
     if (joined) {   // 다른 선생님 반별 경기에 들어가 있으면: 대기 중이면 빠지고, 진행 중이면 끝난 뒤에
       if (joined.status !== "lobby") { await ask({ title: "반별 경기에 함께하는 중이에요", text: "그 경기가 끝난 뒤에 새 경기를 만들 수 있어요.", ok: "확인" }); return; }

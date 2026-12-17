@@ -21,6 +21,9 @@ export const MODES = [
 ];
 export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
 export const MINUTES = [3, 5, 10, 15, 20];
+/** 선생님이 직접 넣는 경기 시간(분): 1~60 (DB islands_matches.minutes 도 같은 범위) */
+export const MIN_MINUTES = 1, MAX_MINUTES = 60;
+export const okMinutes = (n) => Number.isInteger(n) && n >= MIN_MINUTES && n <= MAX_MINUTES;
 export const groupName = (t) => `${t + 1}모둠`;
 
 // 모둠 이름(별칭)은 names.js(순수 함수, 시험 가능)

@@ -6,7 +6,7 @@ import { h, fill, ACT_TEXT, clock, teamName } from "./common.js";
 import { tileName } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { tilesFromView } from "./api-student.js";
-import { ITEMS } from "./turn-core.js";
+import { ITEMS, ITEM_READY } from "./turn-core.js";
 import { startPolling } from "./poll.js";
 import { errorBox, loadingBox } from "/shared/dialog.js";
 import * as hubUtil from "/shared/util.js";
@@ -29,7 +29,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   let feedbackTimer = null;
   let tick = null;
   let aiming = false;       // 망원경: 볼 곳을 고르는 중
-  let fxUntil = { step: 0, double: 0 };   // 쓰는 중인 아이템이 끝나는 때(이 기기 시계)
+  let armed = { step: false, double: false };   // 우리 팀이 눌러 둔 한 번짜리 아이템
 
   // ── 게임 화면 부품(한 번 만들고 고쳐 씀) ──
   const chip = h("span", { class: "isl-stu__chip" });
@@ -76,7 +76,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     last = s;
     if (s.map) map = s.map;
     if (typeof s.now === "number") offset = s.now - Date.now();
-    if (s.fx) fxUntil = { step: s.fx.step > 0 ? Date.now() + s.fx.step * 1000 : 0, double: s.fx.double > 0 ? Date.now() + s.fx.double * 1000 : 0 };
+    if (s.fx) armed = { step: !!s.fx.step, double: !!s.fx.double };
     if (s.status === "lobby") return showLobby(s);
     if (s.status === "ended") return showEnded(s);
     if (s.status === "running") {
@@ -113,20 +113,19 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     drawBag();
   }
 
-  const fxLeft = (k) => Math.max(0, Math.ceil((fxUntil[k] - Date.now()) / 1000));
   /** 가방: 가진 아이템 단추(누르면 쓰기, 망원경은 볼 곳 고르기). 우리 팀(개인·모둠·반)이 함께 쓰는 가방이에요 */
   function drawBag() {
     if (screen !== "game") return;
     const bag = last?.bag || {};
-    const on = { scope: aiming, step: fxLeft("step") > 0, double: fxLeft("double") > 0 };
+    const on = { scope: aiming, step: armed.step, double: armed.double };
     const list = ITEMS.filter((x) => bag[x.id] > 0 || on[x.id]);
-    const key = JSON.stringify([list.map((x) => [x.id, bag[x.id] || 0, on[x.id] ? (x.id === "scope" ? 1 : fxLeft(x.id)) : 0]), busy]);
+    const key = JSON.stringify([list.map((x) => [x.id, bag[x.id] || 0, on[x.id] ? 1 : 0]), busy]);
     if (bagEl.dataset.key === key) return;
     bagEl.dataset.key = key;
     if (!list.length) { fill(bagEl, h("span", { class: "isl-stu__baghint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
     fill(bagEl, ...list.map((x) => h("button", {
       class: `isl-stu__item${on[x.id] ? " is-on" : ""}`, type: "button", title: x.tip,
-      text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · ${fxLeft(x.id)}초`) : `${x.name} ${bag[x.id]}`,
+      text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 준비됨`) : `${x.name} ${bag[x.id]}`,
       disabled: busy || (on[x.id] && x.id !== "scope"),
       onclick: () => {
         if (x.id === "scope") { aiming = !aiming; say(aiming ? "지도에서 보고 싶은 먼 곳을 눌러요." : ""); drawBag(); showTarget(); return; }
@@ -142,7 +141,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       apply(s);
       if (r.late) say("경기가 끝났어요.");
       else if (!r.used) say(r.why || "아이템을 쓰지 못했어요.");
-      else say({ scope: "망원경으로 둘레를 살펴봤어요!", step: "1분 동안 한 칸 더 멀리 갈 수 있어요!", double: "30초 동안 정답이 두 개씩 쌓여요!" }[r.used], "win");
+      else say(ITEM_READY[r.used], "win");
     } catch (e) {
       say(e.message || "아이템을 쓰지 못했어요. 다시 해 주세요.");
     } finally {
@@ -152,7 +151,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
 
   function redraw() {
     if (!map || !last?.tiles) return;
-    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), boxes: last.boxes || [], extend: fxLeft("step") > 0, teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)), mult: Number(last?.mult) > 0 ? Number(last.mult) : 1 });
+    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), boxes: last.boxes || [], extend: armed.step, teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)), mult: Number(last?.mult) > 0 ? Number(last.mult) : 1 });
     actions = r.actions;
     showTarget();
   }
@@ -195,11 +194,6 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     const left = new Date(last.ends_at).getTime() - now();
     timeEl.textContent = clock(left);
     timeEl.classList.toggle("is-low", left < 30_000);
-    if (screen === "game") {   // 쓰는 중인 아이템: 남은 초, 끝나면 지도도 원래대로
-      const stepOn = fxLeft("step") > 0;
-      if (stepOn !== !!bagEl.dataset.step) { bagEl.dataset.step = stepOn ? "1" : ""; redraw(); }
-      drawBag();
-    }
     if (left <= 0 && screen === "game") poll?.now();
   }
 
@@ -236,6 +230,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
         say(msg, "win");
         picked = -1; redraw();   // 다 끝난 칸(깃발을 다 올린 칸 포함)은 내려놓고 다른 칸을 골라요
       } else say(r.twice ? "정답 2배! 두 개가 쌓였어요" : "정답이에요!", "ok");
+      if (r.far && !r.found) say("한 칸 더! 먼 곳까지 갔어요", "win");
     } catch (e) {
       say(e.message || "답을 보내지 못했어요. 다시 해 주세요.");
     } finally {

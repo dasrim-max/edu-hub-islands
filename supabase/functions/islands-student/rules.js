@@ -247,8 +247,13 @@ export function placeBoxes(map, groups, seed = map.seed) {
 }
 /** 아이템 이름(코드): 망원경 scope · 한 칸 더 step · 정답 2배 double */
 export const ITEM_IDS = ["scope", "step", "double"];
-/** 정식판(모두 동시에 푸는 경기)에서 한 칸 더·정답 2배가 이어지는 시간(초). 차례 경기는 "이번 차례 동안" */
-export const ITEM_SECS = { step: 60, double: 30 };
+/**
+ * 한 칸 더·정답 2배는 한 번짜리: 누르면 "준비됨", 한 번 쓰면 꺼져요(시간으로 주지 않아요).
+ *   정답 2배 = 다음 정답 하나가 두 개로 쌓임(칸이 정답 하나로 끝나면 다음 정답까지 남아요)
+ *   한 칸 더 = 한 고리 더 먼 칸 하나를 다 채우면 꺼짐
+ * 정식판은 눌러 둔 채 ITEM_HOLD_SECS 초가 지나면 저절로 꺼져요(DB 가 받는 가장 긴 시간)
+ */
+export const ITEM_HOLD_SECS = 600;
 /** 정식판: 아직 아무도 항로를 긋지 않은 병 = 열리지 않은 유리병 편지 */
 export const boxesLeft = (boxes, st) => boxes.filter((i) => st[i] && !st[i].rt.length);
 /** 망원경: 누른 칸과 그 둘레(한 고리)를 이 팀이 "걷은 안개"로 → 칸 번호 목록 */

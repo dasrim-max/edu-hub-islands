@@ -7,13 +7,13 @@
 //   answer   지금 문제에 답하기 { qn, answer, tile } → 맞으면 고른 칸에 정답 하나를 더한다. 돌려주는 값은 state + result
 //   item     아이템 쓰기 { id: scope|step|double, tile(망원경으로 볼 칸) } → state + result { used }
 // 미스터리 상자: 판에서 정한 바다 칸(rules.placeBoxes). 그 칸에 처음 항로를 다 그은 팀이 아이템 하나를 가방에(팀 = 개인·모둠·반).
-//   한 칸 더(step)·정답 2배(double)는 ITEM_SECS 초 동안 팀 모두에게, 망원경(scope)은 누른 칸과 둘레의 안개를 걷어요.
+//   한 칸 더(step)·정답 2배(double)는 한 번짜리(팀 모두 중 먼저 쓴 한 명이 쓰면 꺼짐), 망원경(scope)은 누른 칸과 둘레의 안개를 걷어요.
 // 채점은 서버에서만 한다(정답은 학생에게 보내지 않음). 같은 칸을 여럿이 동시에 채우면 ver 로 차례를 지킨다.
 // 학생 id 로만 기록한다(실명·별명을 복사해 두지 않음). 개인 경기 순위에만 번호·별명을 붙여 보낸다(학생 화면은 labelFor 로 보여 줌).
 // 반별 경기(class): 학생 팀 = 초대한 선생님 반(islands_classes). 팀 이름은 반 이름(labels), 칸마다 정답 수는 반 인원에 맞춤(mult, rules.classMult).
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
-import { ITEM_IDS, ITEM_SECS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
+import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
 import { isRight, makeQuestion, normPack } from "./problems.js";
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
@@ -130,11 +130,25 @@ Deno.serve(async (req: Request) => {
     const b0 = row?.bag && typeof row.bag === "object" ? row.bag : {};
     return Object.fromEntries(ITEM_IDS.map((id: string) => [id, Math.max(0, Number(b0[id]) || 0)]));
   }
-  /** 쓰는 중인 아이템의 남은 초 { step, double } (끝났으면 0) */
+  /** 눌러 둔(아직 안 쓴) 한 번짜리 아이템 { step: 0|1, double: 0|1 } */
   function fxLeft(row: Any) {
     const f = row?.fx && typeof row.fx === "object" ? row.fx : {};
-    const left = (k: string) => { const t = f[k] ? new Date(f[k]).getTime() - now() : 0; return t > 0 ? Math.ceil(t / 1000) : 0; };
-    return { step: left("step"), double: left("double") };
+    const on = (k: string) => (f[k] && new Date(f[k]).getTime() > now() ? 1 : 0);
+    return { step: on("step"), double: on("double") };
+  }
+  /** 한 번짜리 아이템 쓰기: 아직 켜져 있으면 끄고 true(팀원 둘이 동시에 쓰면 한 명만) */
+  async function claim(id: "step" | "double") {
+    for (let tries = 0; tries < 3; tries++) {
+      const row = await myTeamRow();
+      const f = row?.fx && typeof row.fx === "object" ? row.fx : {};
+      if (!f[id] || new Date(f[id]).getTime() <= now()) return false;
+      const next = { ...f };
+      delete next[id];
+      const { data: ok } = await admin.from("islands_teams").update({ fx: next })
+        .eq("match_id", match!.id).eq("idx", player.team).eq(`fx->>${id}`, f[id]).select("idx").maybeSingle();
+      if (ok) return true;
+    }
+    return false;
   }
   async function myTeamRow() {
     const { data } = await admin.from("islands_teams").select("idx, bag, fx").eq("match_id", match!.id).eq("idx", player.team).maybeSingle();
@@ -178,10 +192,10 @@ Deno.serve(async (req: Request) => {
     const n = m?.k?.length ?? 0;
     const target = id === "scope" ? tileArg(b.tile, n) : null;
     if (id === "scope" && target === null) return json(req, await state({ result: { used: null, why: "망원경으로 볼 곳을 눌러요." } }));
-    const { error } = await admin.rpc("islands_item_use", { p_match: match.id, p_team: player.team, p_item: id, p_secs: (ITEM_SECS as Any)[id] ?? 0 });
+    const { error } = await admin.rpc("islands_item_use", { p_match: match.id, p_team: player.team, p_item: id, p_secs: id === "scope" ? 0 : ITEM_HOLD_SECS });
     if (error) {
       const why = /empty/.test(error.message) ? "가방에 없어요. 다른 친구가 먼저 썼을 수 있어요."
-        : /active/.test(error.message) ? "벌써 쓰고 있어요. 끝나면 다시 쓸 수 있어요." : "아이템을 쓰지 못했어요. 다시 해 주세요.";
+        : /active/.test(error.message) ? "벌써 눌러 두었어요. 쓰고 나면 다시 누를 수 있어요." : "아이템을 쓰지 못했어요. 다시 해 주세요.";
       return json(req, await state({ result: { used: null, why } }));
     }
     if (id === "scope" && target !== null) {   // 누른 칸과 둘레: 우리 팀이 걷은 안개로
@@ -225,7 +239,10 @@ Deno.serve(async (req: Request) => {
       const team = player.team as number;
       const row = await myTeamRow();
       const fx = fxLeft(row);
-      const view = fx.step > 0 ? widenReach(teamView(m, st, team)) : teamView(m, st, team);   // 한 칸 더
+      const baseView = teamView(m, st, team);
+      const view = fx.step > 0 ? widenReach(baseView) : baseView;   // 한 칸 더(눌러 둠)
+      const far = fx.step > 0 && !baseView.reach[tile];   // 한 칸 더로만 갈 수 있는 칸
+      let doubled = false;   // 정답 2배를 이 답에 썼는지(다시 시도해도 한 번만 끔)
       const boxes = placeBoxes(m, (await admin.from("islands_teams").select("idx", { count: "exact", head: true }).eq("match_id", match.id)).count ?? m.homes.length);
       let mult = 1;
       if (isClass) {   // 반 인원에 맞춘 정답 수
@@ -240,10 +257,10 @@ Deno.serve(async (req: Request) => {
         if (act.kind === "none") { Object.assign(result, { applied: false, why: act.why }); break; }
         let out = hit(m, st[tile], team, act, tile, t);
         let twice = false;
-        if (fx.double > 0 && !out.done) {   // 정답 2배: 같은 칸에 한 번 더
+        if (fx.double > 0 && !out.done) {   // 정답 2배(한 번): 같은 칸에 한 번 더
           const st2 = st.slice(); st2[tile] = out.tile;
           const again = actionFor(m, st2, team, tile, t, view, mult);
-          if (again.kind === act.kind) { out = hit(m, out.tile, team, again, tile, t); twice = true; }
+          if (again.kind === act.kind && (doubled || (doubled = await claim("double")))) { out = hit(m, out.tile, team, again, tile, t); twice = true; }
         }
         const opened = act.kind === "route" && out.done && boxes.includes(tile) && !st[tile].rt.length;   // 이 칸에 처음 그은 항로 = 상자 열기
         const ver = vers.get(tile) ?? 0;
@@ -251,6 +268,7 @@ Deno.serve(async (req: Request) => {
           .eq("match_id", match.id).eq("idx", tile).eq("ver", ver).select("idx").maybeSingle();
         if (ok) {
           Object.assign(result, { applied: true, kind: act.kind, done: out.done, gained: out.gained, twice });
+          if (far && out.done && act.kind !== "fog" && await claim("step")) result.far = true;   // 한 칸 더(한 번): 먼 칸 하나를 다 채우면 꺼져요
           if (opened) {
             const found = ITEM_IDS[Math.floor(Math.random() * ITEM_IDS.length)];
             const { error } = await admin.rpc("islands_bag_add", { p_match: match.id, p_team: team, p_item: found });
