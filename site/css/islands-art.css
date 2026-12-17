@@ -70,3 +70,4 @@
 .isl-watch__qr svg { width: min(300px, 100%); height: auto; background: #ffffff; border-radius: 12px; }   /* QR 은 흰 바탕이어야 잘 찍혀요 */
 .isl-tv__map.is-wait { background: url("../img/hero.svg") center 60% / cover no-repeat; }
 .isl-tv__map.is-wait .isl-board { visibility: hidden; }
+.isl-own { fill: currentColor; opacity: .5; }   /* 차지한 땅: 모둠 색을 반투명하게 덮어요 */

@@ -10,6 +10,8 @@ import { qrSvg } from "/shared/invite.js";
 import { openModal } from "/shared/dialog.js";
 
 const ZOOM = 1.3;
+/** 받은 글자: 문자열만, 길이 제한 */
+const str = (x, max = 80) => (typeof x === "string" ? x.slice(0, max) : "");
 const PHASE_TEXT = { ready: "차례 준비 중", play: "문제 푸는 중", paused: "잠깐 멈춤", end: "경기 끝", setup: "태블릿에서 설정 중" };
 
 /** 받은 경기 값이 그릴 수 있는 모양인지(다른 기기에서 온 값이라 꼼꼼히) */
@@ -25,7 +27,7 @@ function okGame(g) {
 export function mountWatch({ root, onBack, onTitle = () => {} }) {
   const code = newCode();
   const url = `${location.origin}${location.pathname}?link=${code}`;
-  let base = null, state = null, recvAt = 0, timer = null, relay = null, gotAny = false;
+  let base = null, state = null, panel = null, recvAt = 0, timer = null, relay = null, gotAny = false;
 
   root.classList.add("isl-turn");
   onTitle("선생님 PC로 보기");
@@ -83,8 +85,34 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
           h("p", { class: "isl-turn__team" }, h("span", { class: `isl-stu__dot ${teamClass(team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(team)} 차례` })),
           h("span", { class: "isl-turn__time", "data-watch-time": "", "aria-label": "남은 시간" })),
       h("p", { class: "isl-turn__pts", text: `${PHASE_TEXT[phase]} · ${round}` }),
+      panelBox,
       h("ol", { class: "isl-rank" }, rows));
+    drawPanel();
     tickTime();
+  }
+  /** 태블릿 패널 그대로(보기만: 숫자 단추 없이). 문제 푸는 중·멈춤일 때만 */
+  const panelBox = h("div", { class: "isl-turn__play isl-watch__panel" });
+  function drawPanel() {
+    const p = panel;
+    const on = state && (state.phase === "play" || state.phase === "paused") && p && p.seed === state.seed;
+    panelBox.hidden = !on;
+    if (!on) { fill(panelBox); return; }
+    const bag = Array.isArray(p.bag) ? p.bag.slice(0, 6) : [];
+    const qs = Array.isArray(p.qs) ? p.qs.slice(0, 6) : [];
+    const m = Array.isArray(p.meter) && p.meter.every(Number.isFinite) ? p.meter : null;
+    const tone = ["win", "ok"].includes(p.tone) ? p.tone : "";
+    fill(panelBox,
+      str(p.pts) ? h("p", { class: "isl-turn__pts", text: str(p.pts) }) : null,
+      bag.length ? h("div", { class: "isl-turn__bag" }, ...bag.map((b) => h("span", {
+        class: `ss-btn ss-btn--sm isl-turn__item${Array.isArray(b) && b[1] === true ? " is-on" : ""}`, text: str(Array.isArray(b) ? b[0] : "", 40) }))) : null,
+      h("p", { class: "isl-stu__target", text: str(p.title) }),
+      h("p", { class: "isl-stu__tip", text: str(p.tip, 120) }),
+      str(p.rival) ? h("p", { class: "isl-stu__tip isl-turn__rival", text: str(p.rival, 120) }) : null,
+      m ? h("progress", { class: "isl-stu__meter", max: Math.max(1, m[1]), value: Math.max(0, m[0]) }) : null,
+      h("ol", { class: "isl-turn__qs", "aria-label": "문제" }, ...qs.map((t, i) => h("li", { class: `isl-turn__q${i === 0 ? " is-now" : ""}` },
+        h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), h("span", { class: "isl-turn__qt", text: `${str(t, 20)} = ?` })))),
+      h("output", { class: "isl-stu__ans", "aria-label": "답", text: str(p.typed, 6) || " " }),
+      h("p", { class: `isl-stu__fb${tone ? ` isl-stu__fb--${tone}` : ""}`, text: str(p.fb, 120) }));
   }
   function tickTime() {
     const el = side.querySelector("[data-watch-time]");
@@ -110,6 +138,7 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
       if (!base || base.seed !== p.seed) relay?.send("hello", {});   // 지도를 아직 못 받았으면 다시 달라고
       else render();
     },
+    panel: (p) => { if (p && typeof p === "object") { panel = p; drawPanel(); } },
     time: (p) => { if (state && p && Number.isFinite(p.left)) { state.g.left = p.left; state.phase = p.phase; recvAt = Date.now(); tickTime(); } },
   }, (s) => {
     if (s === "live") { statusEl.textContent = gotAny ? "태블릿과 연결됨" : "태블릿을 기다려요"; relay?.send("hello", {}); }

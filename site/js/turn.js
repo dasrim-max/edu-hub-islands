@@ -57,6 +57,22 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     lastSent = key;
     relay.send("state", p);
   }
+  /** 선생님 PC 에도 태블릿 패널(지금 문제·쓰는 답·노리는 칸·알림·가방)이 그대로 보이게: 화면 글자만 모아 보내요(잦으면 묶어서) */
+  let panelTimer = null;
+  function pushPanel() {
+    if (!relay || panelTimer) return;
+    panelTimer = setTimeout(() => {
+      panelTimer = null;
+      if (!relay || !g || (phase !== "play" && phase !== "paused")) return;
+      const tone = (feedback.className.match(/isl-stu__fb--(\w+)/) || [])[1] || "";
+      relay.send("panel", {
+        seed: g.seed, pts: ptsEl.textContent, title: targetTitle.textContent, tip: targetTip.textContent,
+        rival: rivalEl.hidden ? "" : rivalEl.textContent, meter: meter.hidden ? null : [meter.value, meter.max],
+        bag: [...bagEl.querySelectorAll("button")].map((b) => [b.textContent, b.classList.contains("is-on")]),
+        qs: queue.map((q) => q.t), typed, fb: feedback.textContent, tone,
+      });
+    }, 150);
+  }
   function pushTime() {
     if (!relay || !g) return;
     const now = Date.now();
@@ -278,9 +294,10 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function showQueue() {
     fill(qList, queue.map((q, i) => h("li", { class: `isl-turn__q${i === 0 ? " is-now" : ""}` },
       h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), h("span", { class: "isl-turn__qt", text: `${q.t} = ?` }))));
+    pushPanel();
   }
   function press(k) { if (phase === "play" && typed.length < 3) { typed += k; showTyped(); } }
-  function showTyped() { ansEl.textContent = typed || " "; }
+  function showTyped() { ansEl.textContent = typed || " "; pushPanel(); }
 
   function submit() {
     if (phase !== "play") return;
@@ -308,7 +325,8 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     feedback.textContent = text;
     feedback.className = `isl-stu__fb${tone ? ` isl-stu__fb--${tone}` : ""}`;
     clearTimeout(fbTimer);
-    if (text) fbTimer = setTimeout(() => { feedback.textContent = ""; feedback.className = "isl-stu__fb"; }, 2600);
+    if (text) fbTimer = setTimeout(() => { feedback.textContent = ""; feedback.className = "isl-stu__fb"; pushPanel(); }, 2600);
+    pushPanel();
   }
 
   // ── 지도 ──
@@ -336,7 +354,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       const me = standings(g).find((x) => x.team === team);
       ptsEl.textContent = me ? `지금 ${me.score}점 · 땅 ${me.tiles}칸 · ${me.rank}위` : "";
     }
-    if (phase === "play" || phase === "paused") { drawBag(); showTarget(); }
+    if (phase === "play" || phase === "paused") { drawBag(); showTarget(); pushPanel(); }
   }
   /** 가방: 가진 아이템 단추(누르면 바로 쓰기, 망원경은 볼 곳 고르기). 없으면 얻는 방법 안내 */
   function drawBag() {
@@ -354,6 +372,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
         say(u.ok ? (x.id === "step" ? "이번 차례는 한 칸 더 멀리 갈 수 있어요!" : "이번 차례는 정답이 두 개씩 쌓여요!") : u.why, u.ok ? "win" : "");
         save(); redraw(); drawBag();
       } })));
+    pushPanel();
   }
   function showTarget() {
     const act = picked >= 0 ? actions?.[picked] : null;
@@ -372,6 +391,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     targetTitle.textContent = `${where}${txt.title}`;
     targetTip.textContent = act.kind === "light" ? `불빛 ${act.have} / ${act.cost} · ${txt.tip}` : `정답 ${act.have} / ${act.cost} · ${txt.tip}`;
     meter.hidden = false; meter.max = act.cost; meter.value = act.have;
+    pushPanel();
   }
 
   function rankList(final) {
@@ -423,7 +443,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     else if (e.key === "Enter" && !e.target.closest?.(".isl-cell, button")) { e.preventDefault(); submit(); }
   }
 
-  function destroy() { stopClock(); document.removeEventListener("keydown", onKeyDown); relay?.close(); }
+  function destroy() { stopClock(); clearTimeout(panelTimer); document.removeEventListener("keydown", onKeyDown); relay?.close(); }
 
   setup();
   return { destroy };

@@ -145,6 +145,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       if (fog) gEl.append(use((i * 7) % 3 === 0 ? "fogA" : "fogB", x, top));
       else if (land) {
         gEl.append(el("polygon", { class: `isl-inner--${kind === HOME ? 1 : h}`, points: hexPts(x, top, 0.74) }));
+        if (kind === LAND && owner >= 0) gEl.append(el("polygon", { class: "isl-own", points: hexPts(x, top, 0.94) }));   // 차지한 땅: 모둠 색 반투명
         if (kind === HOME) gEl.append(use("home", x, top));
         else {
           const isl = map.islands[map.i[i]];

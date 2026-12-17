@@ -256,3 +256,17 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-watch__qr { display: grid; justify-items: center; gap: 8px; }
 .isl-watch__code { font: 800 28px/1.2 var(--as-fh, var(--ss-font-display)); letter-spacing: .08em; }
 .isl-turn__link { font-size: 15px; }
+/* 선생님 PC 로 보기: 태블릿 패널(보기만) */
+.isl-watch__panel { pointer-events: none; }
+.isl-watch__panel[hidden] { display: none; }
+/* 교사 화면: 섬별 현황(칸 동그라미 = 차지한 모둠 색, 테두리 깜빡임 = 다투는 칸) */
+.isl-isles__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.isl-isle { display: grid; gap: 4px; padding: 8px 12px; border-radius: 12px; background: var(--as-bg, var(--ap-bg)); }
+.isl-isle__nm { font-weight: 700; font-size: 16px; }
+.isl-isle__cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.isl-isle__c { width: 16px; height: 16px; border-radius: 50%; background: currentColor; border: 2px solid transparent; }
+.isl-isle__c.is-free { color: var(--as-bd, var(--ap-sep)); }
+.isl-isle__c.is-hot { border-color: var(--as-ink, var(--ap-text)); animation: isl-hot 1.2s ease-in-out infinite; }
+.isl-isle__who { font-size: 14px; color: var(--ss-mut); }
+@keyframes isl-hot { 50% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .isl-isle__c.is-hot { animation: none; } }

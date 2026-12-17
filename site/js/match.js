@@ -216,8 +216,34 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     fill(side,
       h("h2", { class: "isl-sub", text: final ? "최종 순위" : "지금 순위" }),
       rows.length ? h("ol", { class: "isl-rank" }, rows) : emptyBox("아직 점수가 없어요", ""),
+      islesBox(st, shortOf),
       h("p", { class: "isl-hint", text: `참가 ${players.length}명 · 맞힌 정답 ${total}개` }),
       h("p", { class: "isl-hint", text: "점수 = 우리 땅 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 섬을 모두 가지면 그 섬 점수 2배." }));
+  }
+
+  /** 섬별 현황: 섬마다 칸 동그라미(차지한 모둠 색, 빈 칸은 흐리게) + 누가 몇 칸 + 다투는 칸 수. 큰 섬부터 */
+  function islesBox(st, shortOf) {
+    const list = match.map.islands.map((isl, id) => ({ isl, id })).filter((x) => x.isl.size >= 2)
+      .sort((a, b) => b.isl.size - a.isl.size).slice(0, 8);
+    if (!list.length) return null;
+    const rows = list.map(({ isl }) => {
+      const cnt = new Map();
+      let fight = 0;
+      const cells = isl.tiles.map((i) => {
+        const t = st[i], o = t?.o ?? -1;
+        if (o >= 0) cnt.set(o, (cnt.get(o) || 0) + 1);
+        const hot = Object.entries(t?.p || {}).some(([k, v]) => Number(k) !== o && v > 0);
+        if (hot) fight += 1;
+        return h("span", { class: `isl-isle__c${o >= 0 ? ` ${teamClass(o)}` : " is-free"}${hot ? " is-hot" : ""}`, "aria-hidden": "true" });
+      });
+      const whole = cnt.size === 1 && [...cnt.values()][0] === isl.size;
+      const who = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${shortOf(t).replace(/ 모둠$/, "")} ${n}`).join(" · ");
+      return h("li", { class: "isl-isle" },
+        h("span", { class: "isl-isle__nm", text: `${isl.name} (${isl.size}칸)` }),
+        h("span", { class: "isl-isle__cells" }, ...cells),
+        h("span", { class: "isl-isle__who", text: [whole ? "섬 전체 차지 · 점수 2배" : who || "아직 주인 없음", fight ? `다투는 칸 ${fight}` : ""].filter(Boolean).join(" · ") }));
+    });
+    return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), h("ul", { class: "isl-isles__list" }, rows));
   }
 
   // ── 끝 ──
