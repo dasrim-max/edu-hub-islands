@@ -1,0 +1,310 @@
+// 섬 개척단 차례 경기(기기 한 대): 전자칠판·TV 한 대로 모둠이 돌아가며 해요. 서버를 쓰지 않고 이 기기에만 저장해요.
+//   준비(설정) → 모둠 차례 준비(시작 단추) → 차례(시간 동안 문제 풀기) → … → 경기 끝(순위)
+// 문제는 한꺼번에 4개가 보여요: 한 학생이 첫 문제를 누르는 동안 다른 모둠원이 다음 문제를 미리 풀어 둬요.
+// guest = 쌤허브 로그인 없이 연 체험판(끝나면 가입 안내). 교사(로그인)는 경기 목록의 "한 대로 차례 경기"로 들어와요.
+// 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
+import { h, fill, groupName, ACT_TEXT, clock } from "./common.js";
+import { OPS, LEVELS, isRight } from "./problems.js";
+import { tileName, VORTEX } from "./rules.js";
+import { createBoard, teamClass } from "./board.js";
+import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
+  teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
+import { ask, errorBox } from "/shared/dialog.js";
+import { local } from "/shared/local.js";
+
+const store = local("islands");
+const SAVE_KEY = "turn-game", CFG_KEY = "turn-last";
+const LOGIN_URL = `/login.html?next=${encodeURIComponent("/islands/?launch=hub")}`;
+const HUB_URL = "/islands/?launch=hub";
+
+export function mountTurn({ root, guest = false, onBack = null, onTitle = () => {} }) {
+  let g = null;            // 경기 상태(turn-core)
+  let queue = [];          // 보이는 문제들
+  let picked = -1;         // 고른 칸
+  let typed = "";
+  let phase = "";          // setup | ready | play | paused | end
+  let tickTimer = null, lastTick = 0, fbTimer = null, actions = null;
+
+  root.classList.add("isl-turn");
+  document.addEventListener("keydown", onKeyDown);
+
+  // ── 설정 화면 ──
+  function setup() {
+    phase = "setup";
+    stopClock();
+    onTitle(guest ? "체험판" : "한 대로 차례 경기");
+    root.classList.remove("isl-art");
+    const saved = normTurnCfg(store.get(CFG_KEY, {}) || {});
+    let cfg = { ...saved };
+    const seg = (name, list, val, text, set) => h("div", { class: "isl-seg", role: "radiogroup", "aria-label": name }, list.map((n) =>
+      h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-t-${name}`, value: n, checked: n === val, onchange: () => { set(n); est(); } }), h("span", { text: text(n) }))));
+    const opsBox = h("div", { class: "isl-checks" }, OPS.map((o) =>
+      h("label", { class: "isl-check" }, h("input", { type: "checkbox", value: o.id, checked: cfg.pack.ops.includes(o.id) }), h("span", { text: o.label }))));
+    const lvBox = h("div", { class: "isl-radios" }, LEVELS.map((l) =>
+      h("label", { class: "isl-radio" }, h("input", { type: "checkbox", value: l.id, checked: cfg.pack.levels.includes(l.id) }),
+        h("span", {}, h("b", { text: l.label }), h("small", { text: l.hint })))));
+    const estEl = h("p", { class: "isl-hint" });
+    const est = () => { estEl.textContent = `모둠마다 ${cfg.rounds}번씩, 한 번에 ${cfg.sec}초 · 다 하면 약 ${estimateMin(cfg)}분`; };
+    est();
+    const err = h("div", { class: "isl-formerr" });
+    const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: () => {
+      const pack = { ops: [...opsBox.querySelectorAll("input:checked")].map((x) => x.value), levels: [...lvBox.querySelectorAll("input:checked")].map((x) => Number(x.value)) };
+      if (!pack.ops.length || !pack.levels.length) { fill(err, errorBox("셈(덧셈·뺄셈)과 수준을 하나 이상 골라 주세요.")); return; }
+      cfg = normTurnCfg({ ...cfg, pack });
+      store.set(CFG_KEY, cfg);
+      start(newGame(cfg));
+    } });
+
+    const resume = store.get(SAVE_KEY, null);
+    const canResume = validGame(resume) && !isOver(resume);
+    const tools = h("div", { class: "isl-head__tools" },
+      onBack ? h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "← 경기 목록", onclick: () => leave() }) : null,
+      h("span", { class: "isl-head__sp" }),
+      guest ? h("a", { class: "ss-btn isl-menu-btn", href: HUB_URL, text: "쌤허브 선생님 로그인" }) : null);
+    fill(root,
+      h("header", { class: "isl-head" }, tools,
+        h("h1", { class: "isl-title", text: guest ? "섬 개척단 체험판" : "한 대로 차례 경기" }),
+        h("p", { class: "isl-desc", text: "전자칠판이나 TV 한 대로 모둠이 돌아가며 해요. 차례가 오면 정해진 시간 동안 문제를 풀어 안개를 걷고, 항로를 긋고, 섬에 깃발을 꽂아요. 로그인 없이 이 기기에서만 돌아가요." })),
+      canResume ? h("div", { class: "isl-box isl-turn__resume" },
+        h("p", { text: `하던 경기가 있어요 · ${resume.cfg.groups}모둠 · ${roundOf(resume)}바퀴째 ${groupName(teamOf(resume))} 차례` }),
+        h("div", { class: "isl-row" },
+          h("button", { class: "ss-btn ss-btn--main", type: "button", text: "이어서 하기", onclick: () => start(resume) }),
+          h("button", { class: "ss-btn", type: "button", text: "지우기", onclick: () => { store.remove(SAVE_KEY); setup(); } }))) : null,
+      h("div", { class: "isl-form isl-turn__form" },
+        h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수" }), seg("모둠 수", TURN_GROUPS, cfg.groups, (n) => `${n}모둠`, (n) => { cfg.groups = n; })),
+        h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 모둠이 한 번에 푸는 시간" }), seg("차례 시간", TURN_SECS, cfg.sec, (n) => `${n}초`, (n) => { cfg.sec = n; })),
+        h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례가 오는 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => `${n}번`, (n) => { cfg.rounds = n; }), estEl),
+        h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
+        err, h("div", { class: "isl-row" }, startBtn)),
+      guest ? joinCard("우리 반 학생 모두가 각자 태블릿으로 겨루려면") : null);
+  }
+
+  /** 체험판: 쌤허브 가입 안내(조용히, 설정·끝 화면에만) */
+  function joinCard(lead) {
+    return h("aside", { class: "isl-box isl-turn__join", "aria-label": "쌤허브 가입 안내" },
+      h("p", { class: "isl-sub", text: `${lead} 쌤허브에 가입해 보세요` }),
+      h("ul", { class: "isl-turn__perks" },
+        ["학생마다 자기 태블릿으로 동시에: 개인 경기·모둠경기", "QR 한 번으로 우리 반 입장, 학생 실명은 선생님 컴퓨터에만", "경기 기록 저장, 학교 대항 시즌(준비 중)"].map((t) => h("li", { text: t }))),
+      h("div", { class: "isl-row" },
+        h("a", { class: "ss-btn ss-btn--main", href: LOGIN_URL, text: "쌤허브 가입·로그인" }),
+        h("span", { class: "isl-hint", text: "카카오·구글로 가입하고, 학교 메일로 교사 인증을 해요." })));
+  }
+
+  // ── 경기 화면 부품(한 번 만들고 고쳐 씀) ──
+  const roundEl = h("span", { class: "isl-turn__round" });
+  const pauseBtn = h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "잠깐 멈춤", onclick: () => togglePause() });
+  const quitBtn = h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "그만하기", onclick: () => quit() });
+  const top = h("div", { class: "isl-head__tools" }, quitBtn, h("span", { class: "isl-head__sp" }), roundEl, pauseBtn);
+  const mapHost = h("div", { class: "isl-tv__map isl-art" });
+  const board = createBoard({ host: mapHost, onPick: pick, label: "바다 지도. 점선 칸을 눌러 갈 곳을 골라요" });
+  const side = h("section", { class: "isl-turn__side", "aria-live": "polite" });
+  const wrap = h("div", { class: "isl-tv isl-turn__tv" }, mapHost, side);
+
+  // 차례 중 패널
+  const teamEl = h("p", { class: "isl-turn__team" });
+  const timeEl = h("span", { class: "isl-turn__time", "aria-label": "남은 시간" });
+  const targetTitle = h("p", { class: "isl-stu__target" });
+  const targetTip = h("p", { class: "isl-stu__tip" });
+  const meter = h("progress", { class: "isl-stu__meter", max: 1, value: 0 });
+  const qList = h("ol", { class: "isl-turn__qs", "aria-label": "문제" });
+  const ansEl = h("output", { class: "isl-stu__ans", "aria-label": "답" });
+  const feedback = h("p", { class: "isl-stu__fb", role: "status", "aria-live": "polite" });
+  const keyBtn = (k) => h("button", { class: "isl-key", type: "button", text: k, onclick: () => press(k) });
+  const keys = h("div", { class: "isl-stu__keys" },
+    ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(keyBtn),
+    h("button", { class: "isl-key isl-key--del", type: "button", text: "지우기", onclick: () => { typed = typed.slice(0, -1); showTyped(); } }),
+    keyBtn("0"),
+    h("button", { class: "isl-key isl-key--ok", type: "button", text: "확인", onclick: () => submit() }));
+  const playPanel = h("div", { class: "isl-turn__play" },
+    h("div", { class: "isl-turn__teamrow" }, teamEl, timeEl), targetTitle, targetTip, meter, qList, ansEl, keys, feedback);
+
+  function start(game) {
+    g = game;
+    quitBtn.hidden = false;
+    picked = -1; typed = ""; queue = [];
+    save();
+    fill(root, h("header", { class: "isl-head" }, top), wrap);
+    root.classList.remove("isl-art");
+    if (isOver(g)) return end();
+    ready();
+  }
+
+  // ── 모둠 차례 준비 ──
+  function ready() {
+    phase = "ready";
+    stopClock();
+    picked = -1; typed = "";
+    const team = teamOf(g);
+    onTitle(`${groupName(team)} 차례`);
+    pauseBtn.hidden = true;
+    roundEl.textContent = `${roundOf(g)} / ${g.cfg.rounds}바퀴`;
+    const last = g.last ? h("p", { class: "isl-turn__last", text: `${groupName(g.last.team)}: 정답 ${g.last.right}개${g.last.gained ? ` · 새 땅 ${g.last.gained}칸` : ""}` }) : null;
+    fill(side,
+      last,
+      h("p", { class: "isl-turn__big" }, h("span", { class: `isl-stu__dot ${teamClass(team)}`, "aria-hidden": "true" }), h("span", { text: `${groupName(team)} 차례예요` })),
+      h("p", { class: "isl-stu__tip", text: `앞으로 나와 지도에서 갈 곳을 먼저 골라도 돼요. 시작을 누르면 ${Math.ceil(g.left / 1000)}초 동안 문제가 나와요.` }),
+      h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "시작", onclick: () => play() }),
+      rankList(false));
+    redraw();
+  }
+
+  // ── 차례 진행 ──
+  function play() {
+    phase = "play";
+    pauseBtn.hidden = false; pauseBtn.textContent = "잠깐 멈춤";
+    const team = teamOf(g);
+    fill(teamEl, h("span", { class: `isl-stu__dot ${teamClass(team)}`, "aria-hidden": "true" }), h("span", { text: `${groupName(team)} 차례` }));
+    queue = fillQueue(queue, g.cfg.pack);
+    fill(side, playPanel);
+    say("");
+    showTyped(); showQueue(); redraw(); startClock();
+  }
+
+  function togglePause() {
+    if (phase === "play") { phase = "paused"; stopClock(); pauseBtn.textContent = "계속하기"; say("잠깐 멈췄어요. 계속하기를 누르면 이어서 해요."); showTarget(); }
+    else if (phase === "paused") { phase = "play"; pauseBtn.textContent = "잠깐 멈춤"; say(""); startClock(); showTarget(); }
+  }
+
+  function startClock() {
+    stopClock();
+    lastTick = performance.now();
+    tickTimer = setInterval(tick, 200);
+    updateTime();
+  }
+  function stopClock() { clearInterval(tickTimer); tickTimer = null; }
+  function tick() {
+    const t = performance.now(), d = t - lastTick;
+    lastTick = t;
+    const over = advance(g, d);
+    updateTime();
+    if (Math.floor(g.ms / 1000) !== Math.floor((g.ms - d) / 1000)) redraw();   // 보호 시간 끝남 등
+    if (over) finishTurn();
+  }
+  function updateTime() {
+    timeEl.textContent = clock(g.left);
+    timeEl.classList.toggle("is-low", g.left <= 10_000);
+  }
+
+  function finishTurn() {
+    stopClock();
+    const more = nextTurn(g);
+    save();
+    if (more) ready(); else end();
+  }
+
+  // ── 문제 ──
+  function showQueue() {
+    fill(qList, queue.map((q, i) => h("li", { class: `isl-turn__q${i === 0 ? " is-now" : ""}` },
+      h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), h("span", { class: "isl-turn__qt", text: `${q.t} = ?` }))));
+  }
+  function press(k) { if (phase === "play" && typed.length < 3) { typed += k; showTyped(); } }
+  function showTyped() { ansEl.textContent = typed || " "; }
+
+  function submit() {
+    if (phase !== "play") return;
+    const act = picked >= 0 ? actions?.[picked] : null;
+    if (!act || act.kind === "none") { say("먼저 지도에서 점선 칸을 눌러요."); return; }
+    if (!typed) { say("숫자를 눌러 답을 써요."); return; }
+    const q = queue.shift();
+    const r = answer(g, picked, isRight(q, typed));
+    typed = ""; showTyped();
+    queue = fillQueue(queue, g.cfg.pack);
+    showQueue();
+    if (!r.right) say(`아까워요. ${q.t} = ${q.a}`, "miss");
+    else if (!r.applied) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
+    else if (r.done) {
+      say({ fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "불빛이 가득해요!" }[r.kind] || "정답이에요!", "win");
+      if (r.kind !== "light") picked = -1;
+    } else say("정답이에요!", "ok");
+    save();
+    redraw();
+  }
+
+  function say(text, tone = "") {
+    feedback.textContent = text;
+    feedback.className = `isl-stu__fb${tone ? ` isl-stu__fb--${tone}` : ""}`;
+    clearTimeout(fbTimer);
+    if (text) fbTimer = setTimeout(() => { feedback.textContent = ""; feedback.className = "isl-stu__fb"; }, 2600);
+  }
+
+  // ── 지도 ──
+  function pick(i) {
+    if (phase !== "play" && phase !== "ready" && phase !== "paused") return;
+    picked = picked === i ? -1 : i;
+    redraw();
+  }
+  function labels() { return Array.from({ length: g.cfg.groups }, (_, t) => ({ team: t, text: groupName(t) })); }
+  function redraw() {
+    if (!g) return;
+    const team = phase === "end" ? null : teamOf(g);
+    const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups });
+    actions = r.actions;
+    if (phase === "play" || phase === "paused") showTarget();
+  }
+  function showTarget() {
+    const act = picked >= 0 ? actions?.[picked] : null;
+    const can = !!act && act.kind !== "none" && phase === "play";
+    keys.querySelectorAll("button").forEach((b) => { b.disabled = !can; });
+    if (!act) { targetTitle.textContent = "지도에서 갈 곳을 눌러요"; targetTip.textContent = "점선 칸이 지금 도전할 수 있는 칸이에요"; meter.hidden = true; return; }
+    if (act.kind === "none") { targetTitle.textContent = tileName(g.map, picked); targetTip.textContent = act.why || ""; meter.hidden = true; return; }
+    const txt = ACT_TEXT[act.kind];
+    const where = act.kind === "fog" ? "" : act.kind === "route" ? (g.map.k[picked] === VORTEX ? "소용돌이 · " : "") : `${tileName(g.map, picked)} · `;
+    targetTitle.textContent = `${where}${txt.title}`;
+    targetTip.textContent = act.kind === "light" ? `불빛 ${act.have} / ${act.cost} · ${txt.tip}` : `정답 ${act.have} / ${act.cost} · ${txt.tip}`;
+    meter.hidden = false; meter.max = act.cost; meter.value = act.have;
+  }
+
+  function rankList(final) {
+    const rows = standings(g).map((r) => h("li", { class: `isl-rank__row${final && r.rank <= 3 ? " is-top" : ""}` },
+      h("span", { class: "isl-rank__no", text: `${r.rank}` }), h("span", { class: `isl-dot ${teamClass(r.team)}`, "aria-hidden": "true" }),
+      h("span", { class: "isl-rank__nm", text: groupName(r.team) }),
+      h("span", { class: "isl-rank__pt", text: `${r.score}점` }),
+      h("span", { class: "isl-rank__sub", text: `땅 ${r.tiles}칸 · 정답 ${g.correct[r.team] || 0}` })));
+    return h("ol", { class: "isl-rank" }, rows);
+  }
+
+  // ── 끝 ──
+  function end() {
+    phase = "end";
+    stopClock();
+    onTitle("경기 끝");
+    pauseBtn.hidden = true;
+    quitBtn.hidden = true;
+    roundEl.textContent = "경기 끝";
+    store.remove(SAVE_KEY);
+    const win = standings(g)[0];
+    fill(side,
+      h("p", { class: "isl-turn__big", text: "경기가 끝났어요" }),
+      win ? h("p", { class: "isl-stu__target", text: `1위 ${groupName(win.team)} · ${win.score}점` }) : null,
+      rankList(true),
+      h("div", { class: "isl-row" },
+        h("button", { class: "ss-btn ss-btn--main", type: "button", text: "같은 설정으로 다시", onclick: () => start(newGame(g.cfg)) }),
+        h("button", { class: "ss-btn", type: "button", text: "설정 바꾸기", onclick: () => setup() })),
+      guest ? joinCard("재미있었다면, 우리 반 학생 모두가 각자 태블릿으로 겨루도록") : null);
+    redraw();
+  }
+
+  async function quit() {
+    const was = phase;
+    if (was === "play") togglePause();
+    const ok = await ask({ title: "경기를 그만할까요?", text: "지금까지의 점수로 순위를 보여 줘요.", ok: "그만하기" });
+    if (ok) end();
+    else if (was === "play" && phase === "paused") togglePause();
+  }
+
+  function leave() { destroy(); onBack?.(); }
+
+  function save() { if (g && !isOver(g)) store.set(SAVE_KEY, g); }
+
+  function onKeyDown(e) {
+    if (phase !== "play" || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); }
+    else if (e.key === "Backspace") { e.preventDefault(); typed = typed.slice(0, -1); showTyped(); }
+    else if (e.key === "Enter" && !e.target.closest?.(".isl-cell, button")) { e.preventDefault(); submit(); }
+  }
+
+  function destroy() { stopClock(); document.removeEventListener("keydown", onKeyDown); }
+
+  setup();
+  return { destroy };
+}

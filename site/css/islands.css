@@ -154,3 +154,58 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
   .isl-stu__panel { padding: 12px; }
   .isl-key { min-height: 52px; }
 }
+
+/* ==========================================================================
+   한 대로 차례 경기(전자칠판·TV): 모둠이 돌아가며. 교실 큰 화면이라 글자·단추를 크게
+   ========================================================================== */
+.isl-turn__form { max-width: 880px; }
+.isl-turn__go { min-height: 56px; padding-inline: 28px; font-size: 22px; }
+.isl-turn__join { max-width: 880px; }
+.isl-app ul.isl-turn__perks { display: grid; gap: 6px; padding-left: 1.2em; list-style: disc; font-size: 16px; }
+.isl-turn__resume { max-width: 880px; font-size: 18px; }
+.isl-turn__round { font-size: var(--isl-menu); font-weight: 700; padding: 0 8px; }
+.isl-turn__tv { grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); }
+.isl-turn__tv .isl-tv__map { height: min(80vh, 820px); }
+.isl-turn__side, .isl-turn__play { display: grid; gap: 12px; align-content: start; }
+.isl-turn__side { padding: 16px; background: var(--as-card, var(--ap-card)); color: var(--as-ink, var(--ap-text));
+  border: var(--as-bw, 1px) solid var(--as-bd, var(--ap-sep)); border-radius: var(--as-rad, 16px); box-shadow: var(--as-sh, var(--ap-shadow)); }
+.isl-turn__big { display: flex; align-items: center; gap: 10px; font: 800 30px/1.25 var(--as-fh, var(--ss-font-display)); }
+.isl-turn__last { font-size: 20px; opacity: .8; }
+.isl-turn__teamrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.isl-turn__team { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 800; }
+.isl-turn__time { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.isl-turn__time.is-low { color: var(--as-danger, var(--ap-red)); }
+/* 문제 4개가 한꺼번에: 첫 문제(지금)를 크게, 다음 문제는 모둠원이 미리 풀게 */
+.isl-turn__qs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.isl-turn__q { display: grid; gap: 2px; justify-items: center; padding: 8px 6px; border-radius: 12px; background: var(--as-bg, var(--ap-bg));
+  border: var(--as-bw, 1px) solid var(--as-bd, var(--ap-sep)); font-variant-numeric: tabular-nums; }
+.isl-turn__q.is-now { grid-column: 1 / -1; border: 3px solid var(--as-acc, var(--ap-accent)); }
+.isl-turn__qn { font-size: 14px; opacity: .7; }
+.isl-turn__qt { font-size: 22px; font-weight: 800; white-space: nowrap; }
+.isl-turn__q.is-now .isl-turn__qt { font: 800 44px/1.1 var(--as-fh, var(--ss-font-display)); }
+@media (max-width: 960px) {
+  .isl-turn__tv { grid-template-columns: minmax(0, 1fr); }
+  .isl-turn__tv .isl-tv__map { height: 52vh; }
+}
+@media (max-width: 720px) {
+  .isl-turn__q.is-now .isl-turn__qt { font-size: 36px; }
+  .isl-turn__qt { font-size: 20px; }
+}
+/* 학교 PC(1366×768)에서도 문제·숫자 단추가 한 화면에: 지도·패널 높이를 화면에 맞추고 간격을 줄임 */
+.isl-turn__tv .isl-tv__map { height: calc(100vh - 96px); height: calc(100dvh - 96px); min-height: 320px; max-height: 860px; }
+.isl-turn__side { max-height: calc(100dvh - 96px); overflow: auto; box-sizing: border-box; }
+.isl-turn__play { gap: 8px; }
+.isl-turn__play .isl-stu__target { font-size: 20px; }
+.isl-turn__play .isl-stu__tip { font-size: 16px; }
+.isl-turn__play .isl-stu__ans { min-height: 52px; line-height: 52px; font-size: 32px; }
+.isl-turn__play .isl-key { min-height: 52px; font-size: 26px; }
+.isl-turn__play .isl-stu__fb { min-height: 26px; }
+.isl-turn__q { padding: 6px; }
+.isl-turn__q.is-now .isl-turn__qt { font-size: 38px; }
+.isl-turn__time { font-size: 34px; }
+@media (max-width: 960px) { .isl-turn__side { max-height: none; } .isl-turn__tv .isl-tv__map { height: 52vh; } }
+.isl-app.isl-turn { padding-bottom: 12px; }
+@media (min-width: 961px) {
+  .isl-turn__tv .isl-tv__map { height: calc(100dvh - 92px); }
+  .isl-turn__side { max-height: calc(100dvh - 92px); }
+}

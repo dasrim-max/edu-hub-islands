@@ -175,3 +175,57 @@ test("DB 줄 ↔ 칸 상태, 학생에게는 우리 팀 것만", () => {
   assert.equal(tileArg("3", 5), null);
   assert.equal(tileArg(-1, 5), null);
 });
+
+// ── 한 대로 차례 경기(site/js/turn-core.js, 서버 없음) ──
+import * as T from "../../../site/js/turn-core.js";
+
+test("차례 경기: 설정 검사·차례 순서·시계·끝", () => {
+  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 0, pack: null }), { groups: 4, pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4 });
+  const g = T.newGame({ groups: 2, sec: 20, rounds: 3 }, 42);
+  assert.ok(T.validGame(g));
+  assert.equal(g.map.homes.length, 2);
+  assert.equal(T.teamOf(g), 0); assert.equal(T.roundOf(g), 1);
+  assert.equal(T.advance(g, 5000), false); assert.equal(g.left, 15000); assert.equal(g.ms, 5000);
+  assert.equal(T.advance(g, 99999), true); assert.equal(g.ms, 20000);   // 남은 시간보다 더 가지 않음
+  const seen = [];
+  do { seen.push([T.teamOf(g), T.roundOf(g)]); } while (T.nextTurn(g));
+  assert.deepEqual(seen, [[0, 1], [1, 1], [0, 2], [1, 2], [0, 3], [1, 3]]);
+  assert.ok(T.isOver(g));
+  assert.equal(g.left, 20000);
+  assert.equal(T.estimateMin({ groups: 4, rounds: 4, sec: 30 }), 11);
+});
+
+test("차례 경기: 문제 4개 줄, 정답은 고른 칸에 쌓이고 오답·칸 없음은 땅을 주지 않음", () => {
+  const g = T.newGame({ groups: 2, sec: 30, rounds: 3 }, 7);
+  const q = T.fillQueue([], g.cfg.pack, R.rng(1));
+  assert.equal(q.length, T.QUEUE);
+  assert.ok(q.every((x) => typeof x.t === "string" && Number.isInteger(x.a)));
+  assert.deepEqual(T.fillQueue(q.slice(1), g.cfg.pack).slice(0, 3), q.slice(1));   // 앞 문제는 그대로, 뒤에만 더함
+  assert.deepEqual(T.answer(g, -1, true), { right: true, applied: false, kind: "none", why: "먼저 지도에서 갈 곳을 골라요." });
+  assert.equal(g.correct[0], 1);
+  assert.equal(T.answer(g, -1, false).right, false);
+  assert.equal(g.wrong[0], 1);
+  // 모항 옆 바다(항로 1개)
+  const grid = R.grid(g.map.R);
+  const sea = grid.nb[g.map.homes[0]].find((i) => g.map.k[i] === R.SEA);
+  const r = T.answer(g, sea, true);
+  assert.equal(r.kind, "route"); assert.ok(r.done);
+  assert.ok(g.st[sea].rt.includes(0));
+  T.nextTurn(g);
+  assert.deepEqual(g.last, { team: 0, right: 2, wrong: 1, gained: 0 });
+  assert.equal(T.teamOf(g), 1);
+  const s = T.standings(g);
+  assert.equal(s.length, 2); assert.equal(s[0].rank, 1);
+});
+
+test("차례 경기: 보호 시간은 경기 시계로(쉬는 동안 멈춤)", () => {
+  const g = T.newGame({ groups: 2, sec: 30, rounds: 3 }, 11);
+  // 0모둠 섬 칸을 직접 주고, 1모둠이 맞닿은 상태를 만들어 빼앗기 검사
+  const land = g.map.k.findIndex((k, i) => k === R.LAND);
+  g.st[land] = { o: 0, l: 1, g: g.ms + R.GUARD_MS, p: {}, rt: [], sn: [] };
+  for (const y of R.grid(g.map.R).nb[land]) if (g.map.k[y] === R.SEA) g.st[y].rt.push(1);
+  T.nextTurn(g);   // 1모둠 차례
+  assert.equal(R.actionFor(g.map, g.st, 1, land, g.ms).kind, "none");   // 아직 보호 중(시계가 안 갔음)
+  T.advance(g, R.GUARD_MS);
+  assert.equal(R.actionFor(g.map, g.st, 1, land, g.ms).kind, "capture");
+});

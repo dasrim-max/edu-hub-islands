@@ -8,7 +8,8 @@
 - 판 규칙(`site/js/rules.js`)과 문제(`site/js/problems.js`)는 화면과 서버가 함께 쓴다. 고치면
   `cp site/js/rules.js site/js/problems.js supabase/functions/islands-student/` 로 서버 쪽 사본을 맞추고
   `node --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts` 를 돌린다(사본이 다르면 시험이 실패한다).
-- 채점은 서버에서만 한다. 정답(`q.a`)은 학생에게 보내지 않는다.
+- 한 대로 차례 경기·체험판(`site/js/turn-core.js`·`turn.js`)은 서버를 쓰지 않는다(이 기기 `local("islands")` 에만). 체험판에서 서버로 무엇을 보내는 기능을 넣지 않는다(손님 방은 만들지 않기로 함, 2026-12-17).
+- 채점은 서버에서만 한다(학급 경기). 정답(`q.a`)은 학생에게 보내지 않는다.
 - DB 변경은 `supabase/migrations/` 에 쓰고 `supabase/tests/islands_rls_test.sql` 로 권한을 확인한다. **실제 DB 적용은 사용자 승인 뒤에만.**
 - `main` 에 합치면 GitHub Actions 가 학생 함수(islands-student)를 배포하고 포털 사이트를 다시 빌드한다.
 

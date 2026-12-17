@@ -15,6 +15,10 @@
   남의 땅은 그 땅의 불빛만큼 정답을 모아 빼앗고, 빼앗긴 뒤 30초는 보호됩니다.
 - 점수: 가진 땅 높이의 합, 2칸 이상 섬을 통째로 가지면 그 섬 점수 두 배.
 - 교사 화면은 큰 화면(TV)용 판 + 순위 + 남은 시간, 학생 화면은 판 + 문제 + 숫자 단추(실제 키보드도 됨).
+- **한 대로 차례 경기**(서버 없음): 전자칠판·TV 한 대로 모둠(2~6)이 돌아가며. 차례 시간(20·30·45·60·90초)·바퀴(3~8번)를 고르고,
+  차례마다 문제 4개가 한꺼번에 보여 모둠원이 다음 문제를 미리 풀어요. 이 기기에만 저장(새로 고침해도 이어서 하기).
+  - 로그인한 교사: 경기 목록의 "한 대로 차례 경기"(`?turn=1`)
+  - **체험판**: 쌤허브가 띄운 창이 아닌 주소(`/islands/`)는 로그인 없이 이 차례 경기만 열려요(`initApp({ guest: true })`). 설정·끝 화면에 쌤허브 가입 안내.
 
 ## 구조
 
@@ -23,6 +27,7 @@ site/                         사이트(포털이 /islands 로 합침)
   index.html  css/islands.css(화면 틀)  css/islands-art.css + img/art.svg(판 그림)
   js/main.js(입구)  rules.js(판 규칙)  problems.js(문제)  board.js(판 그리기)
   js/list.js(경기 목록·새 경기)  match.js(대기·진행·결과)  student.js(학생 화면)
+  js/turn-core.js(차례 경기 규칙)  turn.js(차례 경기 화면 · 체험판)
 supabase/migrations/          DB(표 islands_*, RLS, 시작·참가 함수)
 supabase/tests/               권한 시험(islands_rls_test.sql, 32개)
 supabase/functions/islands-student/   학생용 서버 함수(상태 읽기·답 내기), rules.js·problems.js 는 site 사본
@@ -46,3 +51,4 @@ node --experimental-strip-types --test supabase/functions/islands-student/logic.
 | 버전 | 날짜 | 바뀐 것 |
 |---|---|---|
 | 1.0 | 2026-12-16 | 1단계 수업 모드: 개인·랜덤 모둠·교사 선택 모둠, 덧셈·뺄셈 1~2학년 |
+| (작업 중) | 2026-12-17 | 한 대로 차례 경기(서버 없음) + 로그인 없는 체험판 |

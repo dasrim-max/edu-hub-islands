@@ -1,0 +1,98 @@
+// 섬 개척단 차례 경기(기기 한 대) 규칙(순수 함수: 화면이 쓰고 시험이 확인). 서버를 쓰지 않아요.
+// 전자칠판·TV 한 대를 모둠이 돌아가며 써요: 모둠 차례가 오면 정해진 시간(차례 시간) 동안 문제를 연달아 풀고,
+// 맞힌 정답은 고른 칸에 쌓여요(판 규칙은 rules.js 그대로). 모둠마다 정한 바퀴만큼 돌면 끝.
+// 보호 시간(GUARD_MS)·불빛 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
+import { generateMap, emptyTile, actionFor, hit, scores, ranking } from "./rules.js";
+import { makeQuestion, normPack, DEFAULT_PACK } from "./problems.js";
+
+export const TURN_GROUPS = [2, 3, 4, 5, 6];
+export const TURN_SECS = [20, 30, 45, 60, 90];
+export const TURN_ROUNDS = [3, 4, 5, 6, 8];
+export const QUEUE = 4;   // 한꺼번에 보이는 문제 수(첫 문제를 푸는 동안 모둠원이 다음 문제를 미리 풀어요)
+
+const pickOf = (list, v, d) => (list.includes(Number(v)) ? Number(v) : d);
+
+/** 설정 검사: { groups, pack, sec, rounds } */
+export function normTurnCfg(c = {}) {
+  return {
+    groups: pickOf(TURN_GROUPS, c.groups, 4),
+    pack: normPack(c.pack) || DEFAULT_PACK,
+    sec: pickOf(TURN_SECS, c.sec, 30),
+    rounds: pickOf(TURN_ROUNDS, c.rounds, 4),
+  };
+}
+
+/** 경기 전체 걸리는 시간(분, 바뀌는 시간 포함 대략) */
+export const estimateMin = (cfg) => Math.max(1, Math.round((cfg.groups * cfg.rounds * (cfg.sec + 12)) / 60));
+
+/** 새 경기. 이 값을 그대로 이 기기에 저장해 두었다가 이어서 할 수 있어요 */
+export function newGame(cfgIn, seed = Math.floor(Math.random() * 2 ** 31)) {
+  const cfg = normTurnCfg(cfgIn);
+  const map = generateMap({ teams: cfg.groups, solo: false, seed });
+  return {
+    v: 1, cfg, seed, map,
+    st: map.k.map(() => emptyTile()),
+    turn: 0,                 // 지금 차례 번호(0부터). 모둠 = turn % groups
+    left: cfg.sec * 1000,    // 이번 차례 남은 시간
+    ms: 0,                   // 경기 시계(차례가 진행된 시간의 합)
+    correct: Array(cfg.groups).fill(0),
+    wrong: Array(cfg.groups).fill(0),
+    last: null,              // 지난 차례 요약 { team, right, wrong, gained }
+    cur: { right: 0, wrong: 0, gained: 0 },
+  };
+}
+
+export const totalTurns = (g) => g.cfg.groups * g.cfg.rounds;
+export const teamOf = (g) => g.turn % g.cfg.groups;
+export const roundOf = (g) => Math.floor(g.turn / g.cfg.groups) + 1;
+export const isOver = (g) => g.turn >= totalTurns(g);
+
+/** 저장해 둔 값이 이 판 규칙으로 이어 할 수 있는 모양인지 */
+export function validGame(g) {
+  return !!g && g.v === 1 && g.map && Array.isArray(g.st) && g.st.length === g.map.k.length
+    && Number.isInteger(g.turn) && g.turn >= 0 && Array.isArray(g.correct) && g.correct.length === normTurnCfg(g.cfg).groups;
+}
+
+/** 문제 줄(QUEUE 개) 채우기 */
+export function fillQueue(queue, pack, rnd = Math.random) {
+  const q = queue.slice();
+  while (q.length < QUEUE) q.push(makeQuestion(pack, rnd));
+  return q;
+}
+
+/**
+ * 지금 모둠이 칸 idx 를 골라 둔 채 답을 냈을 때. right = 맞혔는지.
+ * → { right, applied, kind, done, gained, why }  (g 를 직접 고쳐요)
+ */
+export function answer(g, idx, right) {
+  const team = teamOf(g);
+  if (!right) { g.wrong[team] += 1; g.cur.wrong += 1; return { right: false, applied: false }; }
+  g.correct[team] += 1; g.cur.right += 1;
+  const act = idx >= 0 ? actionFor(g.map, g.st, team, idx, g.ms) : { kind: "none", why: "먼저 지도에서 갈 곳을 골라요." };
+  if (act.kind === "none") return { right: true, applied: false, kind: "none", why: act.why };
+  const r = hit(g.map, g.st[idx], team, act, idx, g.ms);
+  g.st[idx] = r.tile;
+  if (r.gained) g.cur.gained += 1;
+  return { right: true, applied: true, kind: act.kind, done: r.done, gained: r.gained };
+}
+
+/** 차례 시계: 진행된 ms 만큼 경기 시계를 앞으로, 남은 시간은 줄여요. 남은 시간이 0 이면 true */
+export function advance(g, ms) {
+  const d = Math.max(0, Math.min(ms, g.left));
+  g.left -= d; g.ms += d;
+  return g.left <= 0;
+}
+
+/** 다음 모둠 차례로 */
+export function nextTurn(g) {
+  g.last = { team: teamOf(g), ...g.cur };
+  g.cur = { right: 0, wrong: 0, gained: 0 };
+  g.turn += 1;
+  g.left = g.cfg.sec * 1000;
+  return !isOver(g);
+}
+
+/** 순위: [{ team, score, tiles, owners, rank }] */
+export function standings(g) {
+  return ranking(scores(g.map, g.st, g.cfg.groups), g.correct).map((r, i) => ({ ...r, rank: i + 1 }));
+}

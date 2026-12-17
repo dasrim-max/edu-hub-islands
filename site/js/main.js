@@ -3,6 +3,8 @@
 //   /islands/?m=<경기 id>               교사: 경기(대기 → 진행 중 → 끝)
 //   /islands/?as=student&c=<경기 id>    학생: 그 경기
 //   /islands/?as=student&c=APP_ENTRY_ID 학생(앱 바구니 "앱 전체"): 지금 열린 경기(하나뿐이면 바로)
+//   /islands/?turn=1                    교사: 한 대로 차례 경기(서버 없이 이 기기에서)
+//   그 밖의 주소(쌤허브가 띄운 창이 아님)   로그인 없는 체험판 = 한 대로 차례 경기(guest). 쌤허브가 띄운 창은 이 탭에 기억돼요(launch=hub)
 import { initApp } from "/shared/app.js";
 import { pickContent } from "/shared/pick.js";
 import { APP_ENTRY_ID } from "/shared/config.js";
@@ -13,6 +15,7 @@ import { createStudentApi } from "./api-student.js";
 import { mountList } from "./list.js";
 import { mountMatch } from "./match.js";
 import { mountStudent } from "./student.js";
+import { mountTurn } from "./turn.js";
 
 const q = new URLSearchParams(location.search);
 const root = document.getElementById("app");
@@ -24,9 +27,13 @@ if (studentUrl) {
 }
 
 // appHome: 이름표의 "섬 개척단"을 누르면 경기 목록. 앱 이름은 화면에 따로 넣지 않아요(이름표가 보여 줘요)
-const app = await initApp({ appSlug: SLUG, appName: APP_NAME, appVersion: VERSION, appHome: "./", topbar: studentUrl ? undefined : "#bar" });
+const app = await initApp({ appSlug: SLUG, appName: APP_NAME, appVersion: VERSION, appHome: "./", topbar: studentUrl ? undefined : "#bar", guest: true });
 
-if (app.role === "student") {
+if (app.role === "guest") {
+  // 체험판: 로그인 없이 기기 한 대로 모둠 차례 경기. 서버에 아무것도 보내지 않아요
+  document.getElementById("bar").remove();
+  mountTurn({ root, guest: true, onTitle: setTitle });
+} else if (app.role === "student") {
   const me = app.me;
   const open = (id) => { root.classList.remove("ss-pick"); return mountStudent({ root, api: createStudentApi({ me, matchId: id }), me, onTitle: setTitle }); };
   if (app.isEntry) {
@@ -49,13 +56,15 @@ if (app.role === "student") {
   const invite = (match) => hub.openInvite({ appSlug: SLUG, contentId: match.id, title: `섬 개척단 · ${modeOf(match.mode).label}` });
   const goList = () => { location.href = "./"; };
   const goMatch = (id) => { location.href = `?m=${encodeURIComponent(id)}`; };
-  if (isUuid(m)) {
+  if (q.get("turn") === "1") {
+    mountTurn({ root, onBack: goList, onTitle: setTitle });
+  } else if (isUuid(m)) {
     await mountMatch({ root, api, matchId: m, nameOf, onBack: goList, onInvite: invite, onTitle: setTitle,
       onNew: (match) => { location.href = `./?mode=new&from=${encodeURIComponent(match.id)}`; } });
   } else {
     let preset = null;
     const from = q.get("from");
     if (isUuid(from)) preset = await api.getMatch(from).catch(() => null);
-    await mountList({ root, api, onOpen: goMatch, openNew: q.get("mode") === "new", preset });
+    await mountList({ root, api, onOpen: goMatch, openNew: q.get("mode") === "new", preset, onTurn: () => { location.href = "?turn=1"; } });
   }
 }

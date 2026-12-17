@@ -7,12 +7,13 @@ import { local } from "/shared/local.js";
 
 const store = local("islands");
 
-export async function mountList({ root, api, onOpen, openNew = false, preset = null }) {
+export async function mountList({ root, api, onOpen, openNew = false, preset = null, onTurn = null }) {
   const head = h("header", { class: "isl-head" },
     h("div", { class: "isl-head__tools" }, h("span", { class: "isl-head__sp" }),
+      onTurn ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "한 대로 차례 경기", onclick: () => onTurn() }) : null,
       h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "+ 새 경기", onclick: () => create() })),
     h("h1", { class: "isl-title", text: "우리 반 경기" }),
-    h("p", { class: "isl-desc", text: "정답을 모아 안개 바다를 걷고 섬을 차지해요. 경기 방식과 문제를 고르고, 학생을 초대한 뒤 시작해요." }));
+    h("p", { class: "isl-desc", text: "정답을 모아 안개 바다를 걷고 섬을 차지해요. 경기 방식과 문제를 고르고, 학생을 초대한 뒤 시작해요. 학생 기기 없이 전자칠판 한 대로 할 때는 한 대로 차례 경기." }));
   const listEl = h("div", { class: "isl-list", "aria-live": "polite" });
   root.replaceChildren(head, listEl);
   let matches = [];
