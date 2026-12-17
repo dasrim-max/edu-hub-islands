@@ -30,7 +30,7 @@ const PIC = new URL("../img/map/", import.meta.url).href;
  */
 const PICS = {
   home: ["prop-home", 50, 334 / 360, 10], tree: ["prop-roundtree", 40, 360 / 332, 6], roundtree: ["prop-roundtree", 38, 360 / 332, 6],
-  fruit: ["prop-fruit", 34, 335 / 360, 6], palm: ["prop-palm", 30, 291 / 360, 6], flowers: ["prop-flowers", 42, 360 / 226, 8],
+  pine: ["prop-pine", 38, 321 / 360, 6], fruit: ["prop-fruit", 34, 335 / 360, 6], palm: ["prop-palm", 30, 291 / 360, 6], flowers: ["prop-flowers", 42, 360 / 226, 8],
   shore: ["prop-rock", 30, 360 / 257, 6], hill: ["prop-bush", 46, 360 / 247, 8], mount: ["prop-rock", 50, 360 / 257, 8],
   fogA: ["prop-cloud", 60, 360 / 239, 12], fogB: ["prop-cloud", 48, 360 / 239, 10], stormA: ["prop-storm", 46, 360 / 316, 6], stormB: ["prop-storm", 38, 360 / 316, 4],
   waveA: ["prop-wave", 32, 360 / 172, 6], waveB: ["prop-wave", 24, 360 / 172, 4], glint: ["prop-sparkle", 22, 360 / 343, 4],
@@ -78,9 +78,12 @@ function artDefs() {
   GRADS.forEach(([tag, id, at, n]) => d.append(el(tag, { id: `isl-g-${id}`, ...at },
     ...STOPS[n].map((o, k) => el("stop", { offset: o, class: `isl-gs-${id}-${k}` })))));
   // 바닥 무늬(위에서 본 그림)를 판 전체에 깔고 칸 모양으로 잘라 써요. 비스듬히 누른 판이라 세로를 K 만큼 줄여요
-  [["grass", 120], ["sea", 160], ["route", 160], ["deep", 170], ["shallow", 150]].forEach(([id, n]) =>
+  [["grass", 120], ["sea", 160], ["route", 160], ["deep", 170], ["shallow", 150], ["sand", 110]].forEach(([id, n]) =>
     d.append(el("pattern", { id: `isl-p-${id}`, patternUnits: "userSpaceOnUse", width: n, height: f(n * K) },
       el("image", { href: `${PIC}tex-${id}.webp`, width: n, height: f(n * K), preserveAspectRatio: "none" }))));
+  // 절벽 옆면: 옆에서 본 흙 층 띠(가로로 이어짐)
+  d.append(el("pattern", { id: "isl-p-cliff", patternUnits: "userSpaceOnUse", width: 160, height: 44 },
+    el("image", { href: `${PIC}tex-cliff.webp`, width: 160, height: 44, preserveAspectRatio: "none" })));
   d.append(el("filter", { id: "isl-f-shadow", x: "-20%", y: "-20%", width: "140%", height: "160%" },
     el("feDropShadow", { class: "isl-fx-shadow", dx: 0, dy: 5, stdDeviation: 4 })));
   d.append(el("filter", { id: "isl-f-glow", x: "-30%", y: "-30%", width: "160%", height: "160%" },

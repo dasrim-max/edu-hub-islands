@@ -109,6 +109,9 @@
 .isl-inner--1, .isl-inner--2 { fill: url(#isl-p-grass); }
 .isl-inner--2 { filter: saturate(.85) brightness(.92); }
 .isl-shallow { fill: url(#isl-p-shallow); opacity: .9; }
+.isl-top--land { fill: url(#isl-p-sand); }
+.isl-side-a--land, .isl-side-b--land { fill: url(#isl-p-cliff); }
+.isl-side-b--land { filter: brightness(.82); }   /* 그늘진 쪽 */
 .isl-tuft, .isl-bloom--0, .isl-bloom--1, .isl-bloom--2 { display: none; }   /* 풀·꽃은 잔디 무늬에 있어요 */
 .isl-pic { pointer-events: none; }
 .isl-pic--fish { opacity: .55; }

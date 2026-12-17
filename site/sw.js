@@ -2,13 +2,13 @@
 // 화면 파일(HTML·CSS·JS·그림·글꼴)만 저장해 아이콘으로 빨리 열고, 인터넷이 잠깐 끊겨도 체험판(이 기기에서 하는 차례 경기) 화면이 뜨게 해요.
 // 늘 인터넷에서 먼저 새로 받고(최신 유지), 3초 넘게 걸리거나 안 되면 저장본을 써요.
 // 서버(Supabase) 요청·학생 정보는 다루지 않아요: 같은 사이트의 /islands/·/shared/ 파일만.
-const CACHE = "isl-v3";
+const CACHE = "isl-v4";
 const SHELL = [
   "/islands/", "/islands/index.html", "/islands/manifest.webmanifest",
   "/islands/css/islands.css", "/islands/css/islands-art.css",
   "/islands/img/art.svg", "/islands/img/hero-map.webp", "/islands/img/icon-192.png",
   ...["coin", "land", "trophy", "round"].map((f) => `/islands/img/ico-${f}.svg`),
-  ...["tex-grass", "tex-sea", "tex-route", "tex-deep", "tex-shallow", "prop-home", "prop-roundtree", "prop-fruit", "prop-palm", "prop-flowers",
+  ...["tex-grass", "tex-sea", "tex-route", "tex-deep", "tex-shallow", "tex-sand", "tex-cliff", "prop-pine", "prop-home", "prop-roundtree", "prop-fruit", "prop-palm", "prop-flowers",
     "prop-rock", "prop-bush", "prop-cloud", "prop-storm", "prop-wave", "prop-sparkle", "prop-fish", "prop-vortex", "prop-bottle", "prop-sign"]
     .map((f) => `/islands/img/map/${f}.webp`),
   ...["main", "common", "turn", "turn-core", "watch", "relay", "board", "rules", "problems", "names", "install"].map((f) => `/islands/js/${f}.js`),
