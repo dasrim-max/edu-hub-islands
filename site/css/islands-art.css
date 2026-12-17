@@ -67,3 +67,6 @@
 /* 판 밖: 폭풍우 너머로 어렴풋이 보이는 섬·대륙(누를 수 없음) */
 .isl-edge { pointer-events: none; }
 .isl-storm { fill: #5b6b7c; opacity: .5; }
+.isl-watch__qr svg { width: min(300px, 100%); height: auto; background: #ffffff; border-radius: 12px; }   /* QR 은 흰 바탕이어야 잘 찍혀요 */
+.isl-tv__map.is-wait { background: url("../img/hero.svg") center 60% / cover no-repeat; }
+.isl-tv__map.is-wait .isl-board { visibility: hidden; }

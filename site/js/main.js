@@ -30,9 +30,10 @@ if (studentUrl) {
 const app = await initApp({ appSlug: SLUG, appName: APP_NAME, appVersion: VERSION, appHome: "./", topbar: studentUrl ? undefined : "#bar", guest: true });
 
 if (app.role === "guest") {
-  // 체험판: 로그인 없이 기기 한 대로 모둠 차례 경기. 서버에 아무것도 보내지 않아요
+  // 체험판: 로그인 없이 기기 한 대로 모둠 차례 경기. 경기는 이 기기에만 저장해요.
+  // ?link=코드 = 선생님 PC 의 QR 로 들어온 태블릿: 경기 상태를 그 PC 로 전달만 해요(relay.js, 서버에 저장 없음)
   document.getElementById("bar").remove();
-  mountTurn({ root, guest: true, onTitle: setTitle });
+  mountTurn({ root, guest: true, onTitle: setTitle, link: q.get("link") });
 } else if (app.role === "student") {
   const me = app.me;
   const open = (id) => { root.classList.remove("ss-pick"); return mountStudent({ root, api: createStudentApi({ me, matchId: id }), me, onTitle: setTitle }); };
@@ -57,7 +58,7 @@ if (app.role === "guest") {
   const goList = () => { location.href = "./"; };
   const goMatch = (id) => { location.href = `?m=${encodeURIComponent(id)}`; };
   if (q.get("turn") === "1") {
-    mountTurn({ root, onBack: goList, onTitle: setTitle });
+    mountTurn({ root, onBack: goList, onTitle: setTitle, link: q.get("link") });
   } else if (isUuid(m)) {
     await mountMatch({ root, api, matchId: m, nameOf, onBack: goList, onInvite: invite, onTitle: setTitle,
       onNew: (match) => { location.href = `./?mode=new&from=${encodeURIComponent(match.id)}`; } });

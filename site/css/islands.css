@@ -252,3 +252,7 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-turn__bag { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; }
 .isl-turn__item.is-on { background: var(--as-acc, var(--ap-accent)); color: var(--as-on-acc, #fff); }
 .isl-turn__item:disabled.is-on { opacity: 1; }
+/* 선생님 PC로 보기: QR */
+.isl-watch__qr { display: grid; justify-items: center; gap: 8px; }
+.isl-watch__code { font: 800 28px/1.2 var(--as-fh, var(--ss-font-display)); letter-spacing: .08em; }
+.isl-turn__link { font-size: 15px; }

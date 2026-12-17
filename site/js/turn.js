@@ -10,6 +10,8 @@ import { createBoard, teamClass } from "./board.js";
 import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
 import { ask, errorBox } from "/shared/dialog.js";
+import { openRelay, isCode } from "./relay.js";
+import { mountWatch } from "./watch.js";
 import { local } from "/shared/local.js";
 
 const store = local("islands");
@@ -18,7 +20,7 @@ const LOGIN_URL = `/login.html?next=${encodeURIComponent("/islands/?launch=hub")
 const HUB_URL = "/islands/?launch=hub";
 const ZOOM = 1.3;   // 차례 경기 지도는 조금 더 높은 곳에서 봐요(보이는 둘레가 약 30% 넓게): 탐험할 안개가 넓게 보이게
 
-export function mountTurn({ root, guest = false, onBack = null, onTitle = () => {} }) {
+export function mountTurn({ root, guest = false, onBack = null, onTitle = () => {}, link = null }) {
   let g = null;            // 경기 상태(turn-core)
   let queue = [];          // 보이는 문제들
   let picked = -1;         // 고른 칸
@@ -30,10 +32,44 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   root.classList.add("isl-turn");
   document.addEventListener("keydown", onKeyDown);
 
+  // 선생님 PC로 보기(QR 로 들어온 태블릿): 경기 상태를 선생님 PC 로 보내요(전달만, 저장 없음)
+  const code = isCode(link) ? link : null;
+  let relay = null, lastSent = "", lastTime = 0;
+  const linkEl = h("span", { class: "isl-hint isl-turn__link", text: code ? "선생님 PC 연결 중…" : "" });
+  if (code) {
+    openRelay(code, { hello: () => pushAll() }, (st) => {
+      linkEl.textContent = st === "live" ? "● 선생님 PC와 연결됨" : st === "off" ? "선생님 PC 연결 끊김" : "선생님 PC 연결 중…";
+      if (st === "live") pushAll();
+    }).then((r) => { relay = r; if (r.live) pushAll(); }).catch(() => { linkEl.textContent = "선생님 PC와 연결할 수 없어요(이 태블릿에서는 그대로 할 수 있어요)"; });
+  }
+  function pushAll() {
+    if (!relay) return;
+    if (g && phase !== "setup") relay.send("map", { seed: g.seed, map: g.map, cfg: g.cfg });
+    lastSent = "";
+    pushState();
+  }
+  function pushState() {
+    if (!relay) return;
+    const p = !g || phase === "setup" ? { seed: 0, phase: "setup", g: {} }
+      : { seed: g.seed, phase, picked, g: { st: g.st, turn: g.turn, left: g.left, ms: g.ms, correct: g.correct, wrong: g.wrong, boxes: g.boxes, bag: g.bag, cur: g.cur, last: g.last } };
+    const key = JSON.stringify([p.seed, p.phase, p.picked, p.g.st, p.g.turn, p.g.boxes, p.g.bag, p.g.cur]);
+    if (key === lastSent) return;
+    lastSent = key;
+    relay.send("state", p);
+  }
+  function pushTime() {
+    if (!relay || !g) return;
+    const now = Date.now();
+    if (now - lastTime < 2000) return;
+    lastTime = now;
+    relay.send("time", { left: g.left, phase });
+  }
+
   // ── 설정 화면 ──
   function setup() {
     phase = "setup";
     stopClock();
+    pushState();   // 선생님 PC: "태블릿에서 준비 중"
     onTitle(guest ? "체험판" : "한 대로 차례 경기");
     root.classList.remove("isl-art");
     const saved = normTurnCfg(store.get(CFG_KEY, {}) || {});
@@ -78,6 +114,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const tools = h("div", { class: "isl-head__tools" },
       onBack ? h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "← 경기 목록", onclick: () => leave() }) : null,
       h("span", { class: "isl-head__sp" }),
+      code ? linkEl : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿으로 하기(QR)", title: "전자칠판이 없을 때: 이 PC 에 QR 을 띄우고, 태블릿으로 찍어 모둠이 돌려 가며 풀어요", onclick: () => watch() }),
       guest ? h("a", { class: "ss-btn isl-menu-btn", href: HUB_URL, text: "쌤허브 선생님 로그인" }) : null);
     // 왼쪽 = 설정(한 화면에), 오른쪽 = 바다 그림(왼쪽으로 갈수록 바탕에 스며들게). 체험판 가입 안내는 그림 위 카드로
     const hero = h("div", { class: "isl-turn__hero" },
@@ -104,6 +141,13 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
           h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => (n ? `${n}번` : "제한 없음"), (n) => { cfg.rounds = n; }))),
         h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
         err, h("div", { class: "isl-row" }, startBtn, estEl))), hero));
+  }
+
+  /** 이 PC 를 "선생님 PC로 보기" 화면으로(태블릿이 QR 로 들어와 경기를 해요) */
+  function watch() {
+    destroy();
+    root.classList.remove("isl-art");
+    mountWatch({ root, onTitle, onBack: () => mountTurn({ root, guest, onBack, onTitle }) });
   }
 
   /** 체험판: 쌤허브 가입 안내(조용히, 설정·끝 화면에만) */
@@ -155,9 +199,11 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     picked = -1; typed = ""; queue = [];
     save();
     fill(root, h("header", { class: "isl-head" }, top), wrap);
+    if (code) roundEl.before(linkEl);   // 경기 중에도 연결 상태가 보이게
     root.classList.remove("isl-art");
-    if (isOver(g)) return end();
+    if (isOver(g)) { end(); pushAll(); return; }
     ready();
+    pushAll();   // 새 지도를 선생님 PC 로
   }
 
   // ── 모둠 차례 준비 ──
@@ -197,6 +243,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function togglePause() {
     if (phase === "play") { phase = "paused"; stopClock(); pauseBtn.textContent = "계속하기"; say("잠깐 멈췄어요. 계속하기를 누르면 이어서 해요."); showTarget(); }
     else if (phase === "paused") { phase = "play"; pauseBtn.textContent = "잠깐 멈춤"; say(""); startClock(); showTarget(); }
+    pushState();
   }
 
   function startClock() {
@@ -211,6 +258,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     lastTick = t;
     const over = advance(g, d);
     updateTime();
+    pushTime();
     if (Math.floor(g.ms / 1000) !== Math.floor((g.ms - d) / 1000)) redraw();   // 보호 시간 끝남 등
     if (over) finishTurn();
   }
@@ -283,6 +331,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const r = board.draw({ map: g.map, st: g.st, team, picked: team === null ? -1 : picked, labels: labels(), now: g.ms, teams: g.cfg.groups, zoom: ZOOM, nameOf: tn,
       boxes: g.boxes, extend: team !== null && !!g.cur?.extend });
     actions = r.actions;
+    pushState();
     if (team !== null) {
       const me = standings(g).find((x) => x.team === team);
       ptsEl.textContent = me ? `지금 ${me.score}점 · 땅 ${me.tiles}칸 · ${me.rank}위` : "";
@@ -374,7 +423,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     else if (e.key === "Enter" && !e.target.closest?.(".isl-cell, button")) { e.preventDefault(); submit(); }
   }
 
-  function destroy() { stopClock(); document.removeEventListener("keydown", onKeyDown); }
+  function destroy() { stopClock(); document.removeEventListener("keydown", onKeyDown); relay?.close(); }
 
   setup();
   return { destroy };
