@@ -20,9 +20,9 @@ const sizeOf = (id) => MAP_SIZES.find((x) => x.id === id) || MAP_SIZES[1];
 /** 이 설정으로 만들 지도의 칸 수 */
 export const mapCells = (cfg) => cellCount(mapRadius(cfg.groups, false, sizeOf(cfg.size).more));
 export const QUEUE = 4;
-export { placeBoxes };   // 미스터리 상자 자리는 정식판과 같은 규칙(rules.js)
+export { placeBoxes };   // 유리병 편지 자리는 정식판과 같은 규칙(rules.js)
 
-/** 아이템: 바다의 미스터리 상자에 항로를 그으면 하나 얻어요(모둠 가방, 자기 차례에 써요) */
+/** 아이템: 바다의 유리병 편지에 항로를 그으면 하나 얻어요(모둠 가방, 자기 차례에 써요) */
 export const ITEMS = [
   { id: "scope", name: "망원경", tip: "멀리 있는 곳을 눌러 그 둘레 안개를 걷어요" },
   { id: "step", name: "한 칸 더", tip: "이번 차례 동안 한 칸 더 먼 곳까지 도전해요" },
@@ -31,7 +31,7 @@ export const ITEMS = [
 const emptyBag = () => ({ scope: 0, step: 0, double: 0 });
 const newCur = () => ({ right: 0, wrong: 0, gained: 0, extend: false, double: false });
 
-/** 예전에 저장한 경기(상자·가방 없음)도 이어서 하게 채워요 */
+/** 예전에 저장한 경기(유리병·가방 없음)도 이어서 하게 채워요 */
 function upgrade(g) {
   if (!Array.isArray(g.boxes)) g.boxes = [];
   if (!Array.isArray(g.bag) || g.bag.length !== g.correct.length) g.bag = g.correct.map(() => emptyBag());
@@ -75,7 +75,7 @@ export function newGame(cfgIn, seed = Math.floor(Math.random() * 2 ** 31)) {
     ms: 0,                   // 경기 시계(차례가 진행된 시간의 합)
     correct: Array(cfg.groups).fill(0),
     wrong: Array(cfg.groups).fill(0),
-    boxes: placeBoxes(map, cfg.groups, seed),   // 아직 안 연 미스터리 상자 칸
+    boxes: placeBoxes(map, cfg.groups, seed),   // 아직 안 연 유리병 편지 칸
     bag: Array.from({ length: cfg.groups }, emptyBag),   // 모둠 가방 { scope, step, double }
     last: null,              // 지난 차례 요약 { team, right, wrong, gained }
     cur: newCur(),           // 이번 차례 { right, wrong, gained, extend(한 칸 더), double(정답 2배) }
@@ -102,7 +102,7 @@ export function fillQueue(queue, pack, rnd = Math.random) {
 
 /**
  * 지금 모둠이 칸 idx 를 골라 둔 채 답을 냈을 때. right = 맞혔는지.
- * → { right, applied, kind, done, gained, why, found(상자에서 얻은 아이템 id), twice(정답 2배로 두 번 쌓임) }  (g 를 직접 고쳐요)
+ * → { right, applied, kind, done, gained, why, found(유리병 편지에서 얻은 아이템 id), twice(정답 2배로 두 번 쌓임) }  (g 를 직접 고쳐요)
  */
 export function answer(g, idx, right, rnd = Math.random) {
   upgrade(g);
@@ -122,7 +122,7 @@ export function answer(g, idx, right, rnd = Math.random) {
   }
   if (r.gained) g.cur.gained += 1;
   let found = null;
-  if (r.done && kind === "route" && g.boxes.includes(idx)) {   // 미스터리 상자 열기
+  if (r.done && kind === "route" && g.boxes.includes(idx)) {   // 유리병 편지 열기
     g.boxes = g.boxes.filter((x) => x !== idx);
     found = ITEMS[Math.floor(rnd() * ITEMS.length)].id;
     g.bag[team][found] += 1;

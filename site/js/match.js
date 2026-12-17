@@ -264,7 +264,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     // 진행 중에는 모둠들이 찾아낸 곳만(섬 위치가 TV 로 미리 보이지 않게), 끝나면 바다 전체
     const finders = teams.map((t) => t.idx).filter((t) => match.mode !== "solo" || joined.has(t));
     const seen = final ? null : seenByAny(match.map, st, finders);
-    const boxes = final ? [] : boxesLeft(placeBoxes(match.map, teams.length), st);   // 아직 아무도 열지 않은 미스터리 상자
+    const boxes = final ? [] : boxesLeft(placeBoxes(match.map, teams.length), st);   // 아직 아무도 열지 않은 유리병 편지
     board.draw({ map: match.map, st, team: null, labels, teams: teams.length, reveal: final ? null : finders, boxes });
     const shownRank = rank.filter((r) => match.mode !== "solo" || joined.has(r.team));
     const total = totals ? totals.reduce((s, x) => s + x.correct, 0) : players.reduce((s, p) => s + p.correct, 0);

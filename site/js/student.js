@@ -49,7 +49,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     h("button", { class: "isl-key isl-key--del", type: "button", text: "지우기", onclick: () => { typed = typed.slice(0, -1); showTyped(); } }),
     keyBtn("0"),
     h("button", { class: "isl-key isl-key--ok", type: "button", text: "확인", onclick: () => submit() }));
-  const bagEl = h("div", { class: "isl-stu__bag", role: "group", "aria-label": "아이템 가방" });   // 미스터리 상자에서 얻은 아이템
+  const bagEl = h("div", { class: "isl-stu__bag", role: "group", "aria-label": "아이템 가방" });   // 유리병 편지에서 얻은 아이템
   const panel = h("section", { class: "isl-stu__panel", "aria-label": "문제" }, bagEl, targetTitle, targetTip, meter, qEl, ansEl, keys, feedback);
   const game = h("div", { class: "isl-stu__game" }, bar, h("div", { class: "isl-stu__main" }, mapHost, panel));
   const note = h("p", { class: "isl-stu__note", role: "status", hidden: true, text: "인터넷이 잠깐 끊겼어요. 다시 연결하는 중이에요…" });
@@ -123,7 +123,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     const key = JSON.stringify([list.map((x) => [x.id, bag[x.id] || 0, on[x.id] ? (x.id === "scope" ? 1 : fxLeft(x.id)) : 0]), busy]);
     if (bagEl.dataset.key === key) return;
     bagEl.dataset.key = key;
-    if (!list.length) { fill(bagEl, h("span", { class: "isl-stu__baghint", text: "바다의 ? 상자에 항로를 그으면 아이템을 얻어요" })); return; }
+    if (!list.length) { fill(bagEl, h("span", { class: "isl-stu__baghint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
     fill(bagEl, ...list.map((x) => h("button", {
       class: `isl-stu__item${on[x.id] ? " is-on" : ""}`, type: "button", title: x.tip,
       text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · ${fxLeft(x.id)}초`) : `${x.name} ${bag[x.id]}`,
@@ -227,7 +227,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       apply(s);
       const itemName = (id) => ITEMS.find((x) => x.id === id)?.name || "";
       if (r.late) say("경기가 끝났어요.");
-      else if (r.found) { say(`미스터리 상자! ${itemName(r.found)} 아이템을 얻었어요`, "win"); picked = -1; redraw(); }
+      else if (r.found) { say(`유리병 편지를 열었어요! ${itemName(r.found)} 아이템을 얻었어요`, "win"); picked = -1; redraw(); }
       else if (r.stale) say("문제가 바뀌었어요. 새 문제를 풀어요.");
       else if (!r.right) say(`아까워요. 정답은 ${r.answer}`, "miss");
       else if (r.applied === false) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");

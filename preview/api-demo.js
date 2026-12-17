@@ -101,7 +101,7 @@ function join(m, sid) {
 
 const teamRow = (m, team) => db.teams.find((t) => t.match_id === m.id && t.idx === team);
 const fxOn = (row, k) => !!row?.fx?.[k] && row.fx[k] > Date.now();
-/** 칸 하나에 정답 하나(서버 answer 의 칸 고치기: 한 칸 더·정답 2배·미스터리 상자까지) */
+/** 칸 하나에 정답 하나(서버 answer 의 칸 고치기: 한 칸 더·정답 2배·유리병 편지까지) */
 function applyHit(m, team, tile) {
   const st = stOf(m.id), row = teamRow(m, team), now = Date.now();
   const view = fxOn(row, "step") ? widenReach(teamView(m.map, st, team)) : teamView(m.map, st, team);

@@ -126,7 +126,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
   svg.addEventListener("keydown", onKey);
 
   /**
-   * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), boxes(미스터리 상자 칸, 차례 경기), extend(한 칸 더), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
+   * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), boxes(유리병 편지 칸, 차례 경기), extend(한 칸 더), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
    * 돌려주는 값: { actions: 칸마다 할 수 있는 일(학생 화면) }
    */
   function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false, reveal = null, mult = 1 }) {
@@ -190,7 +190,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       } else {
         if (kind === VORTEX) gEl.append(use("vortex", x, top));
         else if (!boxSet.has(i)) { const d = seaDeco(map, i, t.rt.length > 0); if (d) gEl.append(use(d, x, top)); }   // 바다 곳곳 파도·반짝임·물고기
-        if (boxSet.has(i)) gEl.append(use("box", x, top));   // 미스터리 상자: 항로를 그으면 아이템
+        if (boxSet.has(i)) gEl.append(use("box", x, top));   // 유리병 편지: 항로를 그으면 아이템
         if ((student && t.rt.includes(team)) || (!student && t.rt.length)) gEl.append(use("route", x, top));
       }
       if (student && act.kind !== "none" && i !== picked) gEl.append(el("polygon", { class: "isl-reach", points: hexPts(x, top, 0.84) }));

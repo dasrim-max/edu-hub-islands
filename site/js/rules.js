@@ -232,14 +232,14 @@ export function hit(map, tile, team, act, idx, now) {
   return { tile: t, done: true, gained: true };
 }
 
-/** 미스터리 상자 자리: 바다 칸 중 항구에서 두 칸 이상 떨어진 곳에 (모둠 수 × 2 + 2)개. 차례 경기·정식판이 같이 써요 */
+/** 유리병 편지 자리: 바다 칸 중 항구에서 두 칸 이상 떨어진 곳에 (모둠 수 × 2 + 2)개. 차례 경기·정식판이 같이 써요 */
 export function placeBoxes(map, groups, seed = map.seed) {
   const g = grid(map.R), rnd = rng((seed ^ 0x5bd1e995) >>> 0);
   const homes = map.homes.slice(0, groups);
   const cand = [...map.k.keys()].filter((i) => map.k[i] === SEA && homes.every((h) => g.dist(i, h) >= 2));
   for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
   const out = [];
-  for (const i of cand) {   // 상자끼리 붙지 않게
+  for (const i of cand) {   // 병끼리 붙지 않게
     if (out.length >= groups * 2 + 2) break;
     if (out.every((x) => g.dist(x, i) >= 2)) out.push(i);
   }
@@ -249,7 +249,7 @@ export function placeBoxes(map, groups, seed = map.seed) {
 export const ITEM_IDS = ["scope", "step", "double"];
 /** 정식판(모두 동시에 푸는 경기)에서 한 칸 더·정답 2배가 이어지는 시간(초). 차례 경기는 "이번 차례 동안" */
 export const ITEM_SECS = { step: 60, double: 30 };
-/** 정식판: 아직 아무도 항로를 긋지 않은 상자 = 열리지 않은 상자 */
+/** 정식판: 아직 아무도 항로를 긋지 않은 병 = 열리지 않은 유리병 편지 */
 export const boxesLeft = (boxes, st) => boxes.filter((i) => st[i] && !st[i].rt.length);
 /** 망원경: 누른 칸과 그 둘레(한 고리)를 이 팀이 "걷은 안개"로 → 칸 번호 목록 */
 export const scopeCells = (map, target) => { const g = grid(map.R); return [target, ...g.nb[target]]; };
