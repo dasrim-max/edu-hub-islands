@@ -150,7 +150,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
         h("div", { class: "isl-row" },
           h("button", { class: "ss-btn ss-btn--main", type: "button", text: "이어서 하기", onclick: () => start(resume) }),
           h("button", { class: "ss-btn", type: "button", text: "지우기", onclick: () => { store.remove(SAVE_KEY); setup(); } }))) : null,
-      h("div", { class: "isl-form isl-turn__form" },
+      h("div", { class: "isl-form isl-turn__form isl-home__panel" },
         h("div", { class: "isl-turn__pair" },
           h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수" }), seg("모둠 수", TURN_GROUPS, cfg.groups, (n) => `${n}모둠`, (n) => { cfg.groups = n; drawNames(); sizeHint(); })),
           h("fieldset", { class: "isl-field" }, h("legend", { text: "지도 크기 · 넓을수록 탐험할 곳이 많아요" }),
