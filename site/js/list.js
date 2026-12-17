@@ -7,25 +7,26 @@ import { local } from "/shared/local.js";
 
 const store = local("islands");
 
-export async function mountList({ root, api, onOpen, openNew = false, preset = null, onTurn = null }) {
+export async function mountList({ root, api, onOpen, openNew = false, preset = null }) {
   const head = h("header", { class: "isl-head" },
     h("div", { class: "isl-head__tools" }, h("span", { class: "isl-head__sp" }),
-      onTurn ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿 한 대로(QR)", onclick: () => onTurn() }) : null,
       h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "+ 새 경기", onclick: () => create() })),
     h("h1", { class: "isl-title", text: "우리 반 경기" }),
     h("p", { class: "isl-desc", text: "정답을 모아 안개 바다를 걷고 섬을 차지해요. 경기 방식과 문제를 고르고, 학생을 초대한 뒤 시작해요." }));
   const listEl = h("div", { class: "isl-list", "aria-live": "polite" });
   // 체험판과 같은 모양: 왼쪽 = 경기 목록, 오른쪽 = 바다 그림 위에 "하는 방법" 카드
+  const pick = (mode) => h("button", { class: "ss-btn ss-btn--main ss-btn--sm", type: "button", text: "경기 열기", onclick: () => create({ ...(store.get("last", null) || {}), mode }) });
   const way = (title, text, btn) => h("li", { class: "isl-home__way" }, h("b", { text: title }), h("span", { text }), btn);
   const hero = h("div", { class: "isl-turn__hero" },
     h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero.svg", import.meta.url).href, alt: "", "aria-hidden": "true", decoding: "async" }),
     h("aside", { class: "isl-box isl-turn__join isl-home__ways", "aria-label": "하는 방법" },
-      h("p", { class: "isl-sub", text: "교실에 맞게 골라요" }),
+      h("p", { class: "isl-sub", text: "참여 방식을 골라요" }),
+      h("p", { class: "isl-hint", text: "선생님이 경기를 열고, 학생은 각자 태블릿으로 들어와요. 교사 화면에 바다 전체와 섬별 현황이 보여요." }),
       h("ul", { class: "isl-home__list" },
-        way("학생 태블릿 각자", "학생마다 기기로 들어와 겨뤄요. 교사 화면에 바다 전체와 섬별 현황이 보여요.",
-          h("button", { class: "ss-btn ss-btn--main ss-btn--sm", type: "button", text: "+ 새 경기", onclick: () => create() })),
-        onTurn ? way("태블릿 한 대 + 선생님 PC", "선생님 PC 에 QR 을 띄우고 태블릿으로 찍어요. 모둠이 태블릿을 돌려 가며 풀고, PC 화면에 그대로 보여요.",
-          h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "태블릿 한 대로(QR)", onclick: () => onTurn() })) : null)));
+        way("개인별", "학생 한 명이 한 팀. 저마다 항구에서 시작해 섬을 차지해요.", pick("solo")),
+        way("모둠별", "모둠이 한 팀(랜덤 모둠 또는 선생님이 모둠 정하기). 모둠 점수만 보여요.", pick("random")),
+        way("반별", "학년 여러 반이 같은 바다에서 동시에 겨뤄요. 반 인원에 맞춰 필요한 정답 수를 조절해요.",
+          h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "준비 중", disabled: true })))));
   root.replaceChildren(h("div", { class: "isl-turn__setup" }, h("div", { class: "isl-turn__left" }, head, listEl), hero));
   let matches = [];
 

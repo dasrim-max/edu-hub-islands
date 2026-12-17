@@ -66,6 +66,6 @@ if (app.role === "guest") {
     let preset = null;
     const from = q.get("from");
     if (isUuid(from)) preset = await api.getMatch(from).catch(() => null);
-    await mountList({ root, api, onOpen: goMatch, openNew: q.get("mode") === "new", preset, onTurn: () => { location.href = "?turn=1&qr=1"; } });
+    await mountList({ root, api, onOpen: goMatch, openNew: q.get("mode") === "new", preset });
   }
 }
