@@ -33,18 +33,37 @@
 
 ## 포털에 요청할 것
 
-- **새 앱 스타일 "양피지 바다 모험"**(2026-12-17, 운영 교사 확인 디자인): 포털 `packages/shared/ui/css/app-styles.css` 에 번호 하나(예: `G10`)를 더하고, 관리자 앱 등록 표에서 섬피스의 스타일 번호를 그것으로 바꿔 주세요. 앱은 모양(입체 두께·테·둥글기)을 이미 넣어 두었고, 색만 이 스타일에서 받아요.
-  ```css
-  [data-app-style="G10"] {
-    --as-bg: #F2E5CB; --as-ink: #3E2F1E; --as-card: #FDF7EA;
-    --as-acc: #1D8CE0; --as-on-acc: #ffffff;      /* 확인·주요 단추(파랑) */
-    --as-acc2: #F28C28; --as-on2: #ffffff;        /* 고른 단추(모험 주황) */
-    --as-bd: #C8A464; --as-bw: 2px; --as-rad: 18px;
-    --as-sh: 0 4px 0 rgba(62, 47, 30, .15), inset 0 2px 0 rgba(255, 255, 255, .8);
-    --as-ff: 'CookieRun', 'Noto Sans KR', sans-serif; --as-fh: 'CookieRun', 'Noto Sans KR', sans-serif;
-    --as-danger: #D9534F; --as-on-danger: #ffffff;
-  }
-  ```
+- **게임 앱 스타일 G10 "양피지 바다 모험" 추가**(2026-12-17, 운영 교사 확인 디자인). 섬피스만의 색이 아니라 **게임 묶음(G)의 새 앱 스타일**로 두어, 다른 게임 앱도 관리자 표에서 고를 수 있게 해 주세요. 앱은 모양(입체 두께·테·둥글기)을 이미 넣어 두었고, 색만 이 스타일에서 받아요. 요청서 전문은 아래 "G10 요청서".
+
+### G10 요청서 (포털 세션에 그대로 전달)
+
+1. `packages/shared/ui/css/app-styles.css`: G9 블록 다음(공통 팝업 연결 블록 앞)에 추가
+   ```css
+   /* STYLE-G10 양피지 바다 모험 — 양피지 바탕에 갈색 테, 파란 확인·주황 고르기 단추. 보물 지도 모험 느낌. (어울림: 땅따먹기 · 탐험 · 모둠 대항 게임) */
+   [data-app-style="G10"] {
+     --as-bg: #F2E5CB;
+     --as-ink: #3E2F1E;
+     --as-card: #FDF7EA;
+     --as-acc: #1D8CE0;
+     --as-on-acc: #ffffff;
+     --as-acc2: #F28C28;
+     --as-on2: #ffffff;
+     --as-bd: #C8A464;
+     --as-bw: 2px;
+     --as-rad: 18px;
+     --as-sh: 0 4px 0 rgba(62,47,30,.15), inset 0 2px 0 rgba(255,255,255,.8);
+     --as-ff: 'CookieRun','Noto Sans KR',sans-serif;
+     --as-fh: 'CookieRun','Noto Sans KR',sans-serif;
+     --as-danger: #D9534F;
+     --as-on-danger: #ffffff;
+   }
+   ```
+   (새 글꼴 없음: 쿠키런은 `fonts.css` 에 이미 있음. 파일 맨 위 설명 "20가지" → "21가지")
+2. 스타일 목록 두 곳에 `["G10", "양피지 바다 모험"]`: `packages/shared/app-styles.js`(G9 다음), `packages/shared/ui/js/admin.js` 의 `STYLES`(시안 관리자 화면)
+3. 문서: `packages/shared/ui/DESIGN.md`(게임 줄에 "G10 양피지 바다 모험", "20가지" → "21가지", 버전 기록 한 줄), `packages/shared/ui/README.md`(29줄 `"G9"` → `"G10"`, 157줄 게임 줄), `packages/shared/ui/NEXT-DESIGN.md`("20가지(Q1~G9)" → "21가지(Q1~G10)")
+4. `docs/변경-기록.md` 한 줄: "2026-12-?? · 게임 앱 스타일 G10 양피지 바다 모험 추가 · 앱이 할 일 없음(원하는 게임 앱은 관리자 표에서 G10 선택)"
+5. 확인: G10 을 고른 앱에서 공통 팝업(학생 초대·자동 로그아웃·확인 창) 색이 맞는지, `skin-apple.css` 가 뒤에서 덮지 않는지
+6. 합친 뒤 **관리자 > 앱 등록 표에서 섬피스 바다모험(islands)의 스타일 번호를 `G10` 으로** (DB 값이라 운영 교사 확인 뒤)
 
 ## 나중에 고칠 것
 
