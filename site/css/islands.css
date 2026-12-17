@@ -324,7 +324,7 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-home__art { border-radius: var(--as-rad, 18px); }
 @media (max-width: 1100px) { .isl-home3 { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); } .isl-home__art { display: none; } }
 @media (max-width: 860px) { .isl-home3 { grid-template-columns: minmax(0, 1fr); min-height: 0; } .isl-home__lv { grid-template-columns: minmax(0, 1fr); } }
-.isl-home__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 999px; background: var(--as-card, var(--ap-card)); }
+.isl-home__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px 0; }   /* 뒤 바탕 띠 없이 단추만 */
 .isl-home__set .isl-home__tabs .isl-seg__b span { display: flex; min-height: 48px; font-size: 18px; justify-content: center; }
 .isl-home__hint { min-height: 2.6em; }
 /* 왼쪽 위 앱 이름표 자리를 비워요(이름표 아래에서 시작) */
