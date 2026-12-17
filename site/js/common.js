@@ -24,6 +24,15 @@ export const MINUTES = [3, 5, 10, 15, 20];
 /** 선생님이 직접 넣는 경기 시간(분): 1~60 (DB islands_matches.minutes 도 같은 범위) */
 export const MIN_MINUTES = 1, MAX_MINUTES = 60;
 export const okMinutes = (n) => Number.isInteger(n) && n >= MIN_MINUTES && n <= MAX_MINUTES;
+/** 점수 줄 아이콘(img/ico-*.svg: coin 점수 · land 땅 · trophy 순위 · round 바퀴). 글자는 text 로만 */
+export const iconUrl = (name) => new URL(`../img/ico-${name}.svg`, import.meta.url).href;
+export const stat = (icon, text) => h("span", { class: "isl-stat" },
+  h("img", { class: "isl-stat__ic", src: iconUrl(icon), alt: "", "aria-hidden": "true", decoding: "async" }), h("span", { text }));
+/** "지금 3점 · 땅 2칸 · 1위" → 아이콘 붙은 세 조각(모양이 다르면 글자 그대로) */
+export function ptsStats(text) {
+  const m = String(text || "").match(/^지금 (\d+)점 · 땅 (\d+)칸 · (\d+)위$/);
+  return m ? [stat("coin", `지금 ${m[1]}점`), stat("land", `땅 ${m[2]}칸`), stat("trophy", `${m[3]}위`)] : [String(text || "")];
+}
 export const groupName = (t) => `${t + 1}모둠`;
 
 // 모둠 이름(별칭)은 names.js(순수 함수, 시험 가능)

@@ -1,7 +1,7 @@
 // 섬피스 바다모험 "선생님 PC로 보기": 전자칠판이 없는 교실. 선생님 PC 에 QR 을 띄우고, 태블릿으로 찍으면
 // 그 태블릿이 차례 경기를 하고(모둠이 돌려 가며), 이 화면은 지도·차례·남은 시간·순위를 그대로 보여 줘요(보기만).
 // 연결은 relay.js(실시간 방송, 서버에 저장 없음). 받은 값은 믿지 않고 모양을 확인한 뒤 그려요(글자는 textContent).
-import { h, fill, clock, teamName } from "./common.js";
+import { h, fill, clock, teamName, ptsStats } from "./common.js";
 import { cellCount } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { validGame, teamOf, roundOf, standings } from "./turn-core.js";
@@ -102,7 +102,7 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
     const m = Array.isArray(p.meter) && p.meter.every(Number.isFinite) ? p.meter : null;
     const tone = ["win", "ok"].includes(p.tone) ? p.tone : "";
     fill(panelBox,
-      str(p.pts) ? h("p", { class: "isl-turn__pts", text: str(p.pts) }) : null,
+      str(p.pts) ? h("p", { class: "isl-turn__pts" }, ...ptsStats(str(p.pts))) : null,
       bag.length ? h("div", { class: "isl-turn__bag" }, ...bag.map((b) => h("span", {
         class: `ss-btn ss-btn--sm isl-turn__item${Array.isArray(b) && b[1] === true ? " is-on" : ""}`, text: str(Array.isArray(b) ? b[0] : "", 40) }))) : null,
       h("p", { class: "isl-stu__target", text: str(p.title) }),

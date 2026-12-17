@@ -3,7 +3,7 @@
 // 문제는 한꺼번에 4개가 보여요: 한 학생이 첫 문제를 누르는 동안 다른 모둠원이 다음 문제를 미리 풀어 둬요.
 // guest = 쌤허브 로그인 없이 연 체험판(끝나면 가입 안내). 교사(로그인)는 경기 목록의 "한 대로 차례 경기"로 들어와요.
 // 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
-import { h, fill, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } from "./common.js";
+import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } from "./common.js";
 import { OPS, LEVELS, isRight } from "./problems.js";
 import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
@@ -67,7 +67,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       if (!relay || !g || (phase !== "play" && phase !== "paused")) return;
       const tone = (feedback.className.match(/isl-stu__fb--(\w+)/) || [])[1] || "";
       relay.send("panel", {
-        seed: g.seed, pts: ptsEl.textContent, title: targetTitle.textContent, tip: targetTip.textContent,
+        seed: g.seed, pts: ptsEl.dataset.text || "", title: targetTitle.textContent, tip: targetTip.textContent,
         rival: rivalEl.hidden ? "" : rivalEl.textContent, meter: meter.hidden ? null : [meter.value, meter.max],
         bag: [...bagEl.querySelectorAll("button")].map((b) => [b.textContent, b.classList.contains("is-on")]),
         qs: queue.map((q) => q.t), typed, fb: feedback.textContent, tone,
@@ -139,7 +139,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       guest ? h("a", { class: "ss-btn isl-menu-btn", href: HUB_URL, text: "쌤허브 선생님 로그인" }) : null);
     // 왼쪽 = 설정(한 화면에), 오른쪽 = 바다 그림(왼쪽으로 갈수록 바탕에 스며들게). 체험판 가입 안내는 그림 위 카드로
     const hero = h("div", { class: "isl-turn__hero" },
-      h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero.svg", import.meta.url).href, alt: "", "aria-hidden": "true", decoding: "async" }),
+      h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero-map.webp", import.meta.url).href, alt: "", "aria-hidden": "true", decoding: "async" }),
       guest ? joinCard("우리 반 학생 모두가 각자 태블릿으로 겨루려면") : null);
     fill(root, h("div", { class: "isl-turn__setup" }, h("div", { class: "isl-turn__left" },
       h("header", { class: "isl-head" }, tools,
@@ -235,7 +235,8 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const team = teamOf(g);
     onTitle(`${tn(team)} 차례`);
     pauseBtn.hidden = true;
-    roundEl.textContent = g.cfg.rounds ? `${roundOf(g)} / ${g.cfg.rounds}바퀴` : `${roundOf(g)}바퀴째`;
+    fill(roundEl, h("img", { class: "isl-stat__ic", src: iconUrl("round"), alt: "", "aria-hidden": "true" }),
+      h("span", { text: g.cfg.rounds ? `${roundOf(g)} / ${g.cfg.rounds}바퀴` : `${roundOf(g)}바퀴째` }));
     const last = g.last ? h("p", { class: "isl-turn__last", text: `${tn(g.last.team)}: 정답 ${g.last.right}개${g.last.gained ? ` · 새 땅 ${g.last.gained}칸` : ""}` }) : null;
     fill(side,
       last,
@@ -358,7 +359,8 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     pushState();
     if (team !== null) {
       const me = standings(g).find((x) => x.team === team);
-      ptsEl.textContent = me ? `지금 ${me.score}점 · 땅 ${me.tiles}칸 · ${me.rank}위` : "";
+      const ptsText = me ? `지금 ${me.score}점 · 땅 ${me.tiles}칸 · ${me.rank}위` : "";
+      if (ptsEl.dataset.text !== ptsText) { ptsEl.dataset.text = ptsText; fill(ptsEl, ...(ptsText ? ptsStats(ptsText) : [])); }
     }
     if (phase === "play" || phase === "paused") { drawBag(); showTarget(); pushPanel(); }
   }
@@ -369,7 +371,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const list = ITEMS.filter((x) => bag[x.id] > 0 || on[x.id]);
     if (!list.length) { fill(bagEl, h("span", { class: "isl-hint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
     fill(bagEl, ...list.map((x) => h("button", {
-      class: `ss-btn ss-btn--sm isl-turn__item${on[x.id] ? " is-on" : ""}`, type: "button", title: x.tip,
+      class: `ss-btn ss-btn--sm isl-turn__item${on[x.id] ? " is-on" : ""}`, "data-item": x.id, type: "button", title: x.tip,
       text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 준비됨`) : `${x.name} ${bag[x.id]}`,
       disabled: (phase !== "play" && phase !== "ready") || (on[x.id] && x.id !== "scope"),
       onclick: () => {

@@ -1,15 +1,16 @@
 /* ==========================================================================
    섬피스 바다모험 — 판 그림 전용(islands-art.css)
    바다·섬·안개·팀 깃발 색은 화면 틀이 아니라 놀이판 그림(내용)이라 이 파일에만 둔다(모아보드 꾸미기 색과 같은 예외,
-   운영 교사가 고른 "2. 밝은 만화 바다" 시안). 판을 둘러싼 화면 틀(글자·단추·패널)은 islands.css 에서 --as-* 변수만 쓴다.
+   운영 교사가 고른 "2. 밝은 만화 바다" 시안 → 2026-12-17 "양피지 바다 모험" 디자인: 그라데이션 칸·절벽 흙 층·얕은 바다·풀 결).
+   판을 둘러싼 화면 틀(글자·단추·패널)은 islands.css 에서 --as-* 변수만 쓴다.
    ========================================================================== */
 .isl-art {
-  --isl-deep: #0c4d6c;
-  --isl-sea: #2bb5d4; --isl-sea-a: #1b87a4; --isl-sea-b: #146d87; --isl-route: #86def0;
-  --isl-fog: #e3edf4; --isl-fog-a: #c8d6e2; --isl-fog-b: #b7c7d6;
-  --isl-sand: #f6dca4; --isl-grass: #79cc56; --isl-hill: #5fb948; --isl-rock: #b5aa93;
-  --isl-cliff-a: #b98c54; --isl-cliff-b: #987042;
-  --isl-line: #ffffff; --isl-pick: #ffd23f; --isl-ink: #16324f;
+  --isl-deep: #267996;
+  --isl-sea: #3BA3C4; --isl-sea-a: #2F92B2; --isl-sea-b: #2A84A2; --isl-route: #7FD1E6;
+  --isl-fog: #EEF4F7; --isl-fog-a: #D6E2E9; --isl-fog-b: #C3D3DD;
+  --isl-sand: #F3DEC0; --isl-grass: #7EB84B; --isl-hill: #6CA63E; --isl-rock: #B5A88C;
+  --isl-cliff-a: #C9A97E; --isl-cliff-b: #A9875A;
+  --isl-line: #ffffff; --isl-pick: #FFD84D; --isl-ink: #2B3A4A; --isl-prop-line: #234B5E;
   background: var(--isl-deep);
 }
 /* 팀 색은 지도 밖(순위표·모둠 칸의 점)에서도 같게 */
@@ -24,15 +25,40 @@
 .isl-board .isl-cell:focus-visible .isl-top { stroke: var(--isl-pick); stroke-width: 5; }
 
 /* 칸 윗면·옆면 */
-.isl-top--sea { fill: var(--isl-sea); }
-.isl-top--route { fill: var(--isl-route); }
-.isl-top--fog { fill: var(--isl-fog); }
-.isl-top--land { fill: var(--isl-sand); }
+/* 그라데이션(정의는 board.js artDefs). 그라데이션이 없을 때를 위해 앞에 단색을 한 번 더 적어 둬요 */
+.isl-top--sea { fill: var(--isl-sea); fill: url(#isl-g-sea); stroke: rgba(255, 255, 255, .16); stroke-width: 1; }
+.isl-top--route { fill: var(--isl-route); fill: url(#isl-g-route); stroke: rgba(255, 255, 255, .4); stroke-width: 1; }
+.isl-top--fog { fill: var(--isl-fog); fill: url(#isl-g-fog); }
+.isl-top--land { fill: var(--isl-sand); fill: url(#isl-g-sand); stroke: #E3C796; stroke-width: 1.2; }
 .isl-side-a--sea { fill: var(--isl-sea-a); } .isl-side-b--sea { fill: var(--isl-sea-b); }
-.isl-side-a--fog { fill: var(--isl-fog-a); } .isl-side-b--fog { fill: var(--isl-fog-b); }
-.isl-side-a--land { fill: var(--isl-cliff-a); } .isl-side-b--land { fill: var(--isl-cliff-b); }
-.isl-inner--1 { fill: var(--isl-grass); } .isl-inner--2 { fill: var(--isl-hill); } .isl-inner--3 { fill: var(--isl-rock); }
+.isl-side-a--fog { fill: var(--isl-fog-a); fill: url(#isl-g-fogA); } .isl-side-b--fog { fill: var(--isl-fog-b); fill: url(#isl-g-fogB); }
+.isl-side-a--land { fill: var(--isl-cliff-a); fill: url(#isl-g-cliffA); } .isl-side-b--land { fill: var(--isl-cliff-b); fill: url(#isl-g-cliffB); }
+.isl-inner--1 { fill: var(--isl-grass); fill: url(#isl-g-grass); stroke: #C2E98C; stroke-width: 1.6; }
+.isl-inner--2 { fill: var(--isl-hill); fill: url(#isl-g-hill); stroke: #ADDA77; stroke-width: 1.6; }
+.isl-inner--3 { fill: var(--isl-rock); fill: url(#isl-g-rock); stroke: #E6DDC8; stroke-width: 1.6; }
+/* 그라데이션 색 */
+.isl-gs-grass-0 { stop-color: #B4E27A; } .isl-gs-grass-1 { stop-color: #86C150; } .isl-gs-grass-2 { stop-color: #6AA23C; }
+.isl-gs-hill-0 { stop-color: #9ED066; } .isl-gs-hill-1 { stop-color: #74AE44; } .isl-gs-hill-2 { stop-color: #5C8E32; }
+.isl-gs-rock-0 { stop-color: #D8CDB4; } .isl-gs-rock-1 { stop-color: #A99C80; }
+.isl-gs-sand-0 { stop-color: #FCEFD9; } .isl-gs-sand-1 { stop-color: #EBD1A8; }
+.isl-gs-cliffA-0, .isl-gs-cliffA-1 { stop-color: #E6CDA2; } .isl-gs-cliffA-2 { stop-color: #C9A274; } .isl-gs-cliffA-3 { stop-color: #A57F52; }
+.isl-gs-cliffB-0, .isl-gs-cliffB-1 { stop-color: #D5B98A; } .isl-gs-cliffB-2 { stop-color: #A98457; } .isl-gs-cliffB-3 { stop-color: #86653F; }
+.isl-gs-sea-0 { stop-color: #6CC7E0; } .isl-gs-sea-1 { stop-color: #45ADCB; } .isl-gs-sea-2 { stop-color: #3BA3C4; }
+.isl-gs-route-0 { stop-color: #B5E9F4; } .isl-gs-route-1 { stop-color: #86D6EA; }
+.isl-gs-fog-0 { stop-color: #FFFFFF; } .isl-gs-fog-1 { stop-color: #F1F6F9; } .isl-gs-fog-2 { stop-color: #DCE7EE; }
+.isl-gs-fogA-0 { stop-color: #E4EDF3; } .isl-gs-fogA-1 { stop-color: #C5D5E0; }
+.isl-gs-fogB-0 { stop-color: #D3E0E9; } .isl-gs-fogB-1 { stop-color: #B2C5D3; }
+.isl-fx-shadow { flood-color: #0F4A60; flood-opacity: .35; }
+/* 섬: 떠 있는 그림자, 절벽 흙 층, 풀 결·작은 꽃, 얕은 바다·포말, 소품 외곽선 */
+.isl-cell--land { filter: url(#isl-f-shadow); }
+.isl-strata { fill: none; stroke: #8E6B43; stroke-width: 1.4; stroke-linecap: round; opacity: .45; }
+.isl-tuft { fill: none; stroke: #4E8A2C; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.isl-bloom--0 { fill: #FFFFFF; } .isl-bloom--1 { fill: #FFD966; } .isl-bloom--2 { fill: #FF9FB2; }
+.isl-shallow { fill: #7FD1E6; opacity: .55; }
+.isl-shore { fill: none; stroke: #FFFFFF; stroke-width: 2.2; stroke-dasharray: 10 6; stroke-linecap: round; opacity: .8; }
+.isl-cell--land use, .isl-edge--land use { stroke: var(--isl-prop-line); stroke-width: .9; stroke-linejoin: round; paint-order: stroke; }
 .isl-top { stroke: none; }
+.isl-top--sea, .isl-top--route, .isl-top--land { stroke: none; }
 .isl-top.is-owned { stroke: currentColor; stroke-width: 4; }
 
 /* 팀 색: 깃발 천(currentColor)과 칸 테두리 */
@@ -42,13 +68,16 @@
 
 /* 도전할 수 있는 칸(점선)·고른 칸 */
 .isl-reach { fill: none; stroke: var(--isl-line); stroke-width: 2.5; stroke-dasharray: 6 5; pointer-events: none; }
-.isl-picked { fill: none; stroke: var(--isl-pick); stroke-width: 5; pointer-events: none; }
+.isl-picked { fill: none; stroke: var(--isl-pick); stroke-width: 5; pointer-events: none; filter: url(#isl-f-glow); }
 .isl-guard { opacity: .9; }
 
 /* 칸 위 글자(풍선·이름표) */
 .isl-bubble rect, .isl-bubble polygon { fill: var(--isl-ink); }
+.isl-bubble > rect { stroke: #FDF7EA; stroke-width: 3; }
+.isl-bubble__flag { fill: #F28C28; stroke: #F28C28; stroke-width: 2; stroke-linejoin: round; }
 .isl-bubble text, .isl-tag text { fill: #ffffff; font-weight: 800; font-family: var(--as-ff, var(--ss-font-body, sans-serif)); }
-.isl-tag rect { fill: currentColor; stroke: #ffffff; stroke-width: 2; }
+.isl-tag rect { fill: currentColor; stroke: #FDF7EA; stroke-width: 2.5; }
+.isl-tag__tail { fill: currentColor; filter: brightness(.72); stroke: #FDF7EA; stroke-width: 2; }
 .isl-prog circle { fill: var(--isl-ink); stroke: var(--isl-line); stroke-width: 2; }
 .isl-prog text { fill: #ffffff; font-weight: 800; font-family: var(--as-ff, var(--ss-font-body, sans-serif)); }
 
@@ -59,15 +88,15 @@
 /* 같은 섬 칸을 노리는 다른 모둠이 모은 정답: 그 모둠 색 동그라미 */
 .isl-prog--rival circle { fill: currentColor; stroke: #ffffff; }
 /* 아직 갈 수 없는 먼 안개는 조금 흐리게: 지금 걷을 수 있는 안개(점선)만 밝아요 */
-.isl-board { --isl-fog-far: #cfdbe6; --isl-fog-far-a: #b3c3d1; --isl-fog-far-b: #a3b5c5;
+.isl-board { --isl-fog-far: #E3ECF2; --isl-fog-far-a: #C6D5DE; --isl-fog-far-b: #B5C7D2;
 }
 .isl-cell--far .isl-top--fog { fill: var(--isl-fog-far); }
 .isl-cell--far .isl-side-a--fog { fill: var(--isl-fog-far-a); } .isl-cell--far .isl-side-b--fog { fill: var(--isl-fog-far-b); }
 .isl-cell--far use { opacity: .6; }
 /* 판 밖: 폭풍우 너머로 어렴풋이 보이는 섬·대륙(누를 수 없음) */
 .isl-edge { pointer-events: none; }
-.isl-storm { fill: #5b6b7c; opacity: .5; }
+.isl-storm { fill: #2C6E86; opacity: .28; }
 .isl-watch__qr svg { width: min(300px, 100%); height: auto; background: #ffffff; border-radius: 12px; }   /* QR 은 흰 바탕이어야 잘 찍혀요 */
-.isl-tv__map.is-wait { background: url("../img/hero.svg") center 60% / cover no-repeat; }
+.isl-tv__map.is-wait { background: url("../img/hero-map.webp") center 60% / cover no-repeat; }
 .isl-tv__map.is-wait .isl-board { visibility: hidden; }
 .isl-own { fill: currentColor; opacity: .5; }   /* 차지한 땅: 모둠 색을 반투명하게 덮어요 */

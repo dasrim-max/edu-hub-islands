@@ -34,6 +34,53 @@ function decoOf(map, i, h, isl) {
   if (h === 2) return pickOf(HIGH, map, i);
   return pickOf(isl?.size === 1 ? LOW_SOLO : LOW_MANY, map, i);
 }
+/**
+ * 판 그림의 그라데이션·그림자(양피지 바다 모험 디자인, 2026-12-17). 색은 islands-art.css 의 .isl-gs-* (stop-color)·.isl-fx-* 에만.
+ * 칸 윗면은 fill: url(#isl-g-…) 로 이 정의를 써요(같은 쪽에 판이 여럿이어도 정의가 같아 괜찮아요).
+ */
+const GRADS = [
+  ["radialGradient", "grass", { cx: "45%", cy: "35%", r: "70%" }, 3],
+  ["radialGradient", "hill", { cx: "45%", cy: "35%", r: "70%" }, 3],
+  ["radialGradient", "rock", { cx: "45%", cy: "35%", r: "70%" }, 2],
+  ["linearGradient", "sand", { x1: 0, y1: 0, x2: 0, y2: 1 }, 2],
+  ["linearGradient", "cliffA", { x1: 0, y1: 0, x2: 0, y2: 1 }, 4],
+  ["linearGradient", "cliffB", { x1: 0, y1: 0, x2: 0, y2: 1 }, 4],
+  ["radialGradient", "sea", { cx: "40%", cy: "30%", r: "80%" }, 3],
+  ["radialGradient", "route", { cx: "40%", cy: "30%", r: "80%" }, 2],
+  ["radialGradient", "fog", { cx: "45%", cy: "30%", r: "80%" }, 3],
+  ["linearGradient", "fogA", { x1: 0, y1: 0, x2: 0, y2: 1 }, 2],
+  ["linearGradient", "fogB", { x1: 0, y1: 0, x2: 0, y2: 1 }, 2],
+];
+const STOPS = { 2: [0, 1], 3: [0, 0.6, 1], 4: [0, 0.14, 0.15, 1] };   // 절벽(4): 위 14% 는 밝은 흙 띠
+function artDefs() {
+  const d = el("defs");
+  GRADS.forEach(([tag, id, at, n]) => d.append(el(tag, { id: `isl-g-${id}`, ...at },
+    ...STOPS[n].map((o, k) => el("stop", { offset: o, class: `isl-gs-${id}-${k}` })))));
+  d.append(el("filter", { id: "isl-f-shadow", x: "-20%", y: "-20%", width: "140%", height: "160%" },
+    el("feDropShadow", { class: "isl-fx-shadow", dx: 0, dy: 5, stdDeviation: 4 })));
+  d.append(el("filter", { id: "isl-f-glow", x: "-30%", y: "-30%", width: "160%", height: "160%" },
+    el("feGaussianBlur", { stdDeviation: 4, result: "b" }), el("feMerge", {}, el("feMergeNode", { in: "b" }), el("feMergeNode", { in: "SourceGraphic" }))));
+  return d;
+}
+/** 꼭짓점 목록을 가운데(cx, cy) 기준으로 k 배 */
+const scalePts = (pts, cx, cy, k) => pts.map(([x, y]) => `${f(cx + (x - cx) * k)},${f(cy + (y - cy) * k)}`).join(" ");
+const hexArr = (cx, cy, sc = 1) => ANG.map((a) => [cx + S * sc * Math.cos(a), cy + S * sc * Math.sin(a) * K]);
+/** 섬 칸 꾸밈: 절벽 흙 층(줄), 풀 결·작은 꽃(칸마다 늘 같은 자리) */
+function strata(a, b, d) {
+  if (d < 20) return [];
+  return [0.45, 0.72].map((k) => el("path", { class: "isl-strata", d: `M${f(a[0] + 1)},${f(a[1] + d * k)} L${f(b[0] - 1)},${f(b[1] + d * k)}` }));
+}
+function tufts(cx, cy, seed) {
+  const out = [];
+  [[-14, 5], [12, 8], [-4, -7], [16, -4], [-18, -3]].forEach(([dx, dy], j) => {
+    const r = hash(seed * 31 + j) % 100;
+    if (r < 35) return;
+    const x = cx + dx, y = cy + dy * 0.9;
+    if (r > 82) out.push(el("circle", { class: `isl-bloom isl-bloom--${j % 3}`, cx: f(x), cy: f(y), r: 1.8 }));
+    else out.push(el("path", { class: "isl-tuft", d: `M${f(x - 3)},${f(y)} l1.5,-3.5 l1.5,3.5 l1.5,-4.5 l1.5,4.5` }));
+  });
+  return out;
+}
 const hash = (v) => { let x = (v | 0) ^ 0x9e3779b9; x = Math.imul(x ^ (x >>> 16), 0x85ebca6b); x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35); return (x ^ (x >>> 16)) >>> 0; };
 /** 판 밖 땅(같은 지도면 늘 같게): 판 바로 둘레 한 고리는 바다, 그 너머에 섬 덩어리와 큰 대륙 하나. 돌려주는 값 = 높이(0 = 바다) */
 const edgeCache = new Map();
@@ -103,6 +150,7 @@ export const teamClass = (t) => `isl-t${((t % TEAM_COLORS) + TEAM_COLORS) % TEAM
 export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
   const svg = el("svg", { class: "isl-board", role: "group", "aria-label": label, preserveAspectRatio: "xMidYMid meet" });
   host.replaceChildren(svg);
+  const defs = artDefs();
   let lastKey = "", geo = null, lastTeams = null;
 
   function geometry(R) {
@@ -143,7 +191,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     lastTeams = teams;
 
     const frag = document.createDocumentFragment();
-    const shown = [];
+    const shown = [], tagLayer = [];
     const labelOf = new Map(labels.map((x) => [map.homes[x.team], x]));
     for (const i of order) {
       // 판 밖: 폭풍우 너머 섬·대륙. 교사 화면 진행 중(seen)에는 섬처럼 보여 헷갈리니 폭풍 바다만
@@ -171,14 +219,22 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
       const { x, y } = pos[i], top = y - e, d = e + 8;
       const tone = fog ? "fog" : land ? "land" : "sea";
       const owner = kind === HOME ? homeOf : t.o;
-      const gEl = el("g", { class: `isl-cell ${owner >= 0 && !fog ? teamClass(owner) : ""}`, "data-i": i, tabindex: student && act.kind !== "none" ? 0 : -1, role: "button", "aria-label": cellLabel(map, i, t, act, fog) });
+      const gEl = el("g", { class: `isl-cell${land && !fog ? " isl-cell--land" : ""} ${owner >= 0 && !fog ? teamClass(owner) : ""}`, "data-i": i, tabindex: student && act.kind !== "none" ? 0 : -1, role: "button", "aria-label": cellLabel(map, i, t, act, fog) });
+      if (land && !fog) {   // 얕은 바다: 섬 밑동 둘레의 밝은 물빛 + 흰 포말
+        const base = hexArr(x, top + d);
+        gEl.append(el("polygon", { class: "isl-shallow", points: scalePts(base, x, top + d, 1.28) }),
+          el("polygon", { class: "isl-shore", points: scalePts(base, x, top + d, 1.12) }));
+      }
       gEl.append(
         el("polygon", { class: `isl-side-a--${tone}`, points: quad(vtx(x, top, 1), vtx(x, top, 2), d) }),
+        ...(land && !fog ? strata(vtx(x, top, 1), vtx(x, top, 2), d) : []),
         el("polygon", { class: `isl-side-b--${tone}`, points: quad(vtx(x, top, 2), vtx(x, top, 3), d) }),
+        ...(land && !fog ? strata(vtx(x, top, 2), vtx(x, top, 3), d) : []),
         el("polygon", { class: `isl-top isl-top--${fog ? "fog" : land ? "land" : student && t.rt.includes(team) ? "route" : !student && t.rt.length ? "route" : "sea"}${land && !fog && owner >= 0 ? " is-owned" : ""}`, points: hexPts(x, top) }));
       if (fog) gEl.append(use((i * 7) % 3 === 0 ? "fogA" : "fogB", x, top));
       else if (land) {
-        gEl.append(el("polygon", { class: `isl-inner--${kind === HOME ? 1 : h}`, points: hexPts(x, top, 0.74) }));
+        gEl.append(el("polygon", { class: `isl-inner--${kind === HOME ? 1 : h}`, points: hexPts(x, top, 0.86) }));   // 풀밭은 넓게, 모래는 가장자리 해변만
+        if (kind === HOME || h <= 2) gEl.append(...tufts(x, top, i));
         if (kind === LAND && owner >= 0) gEl.append(el("polygon", { class: "isl-own", points: hexPts(x, top, 0.94) }));   // 차지한 땅: 모둠 색 반투명
         if (kind === HOME) gEl.append(use("home", x, top));
         else {
@@ -201,10 +257,11 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         if (land && !fog && kind === LAND) rivalsOf(t, team).slice(0, 3).forEach(([rt, n], j) => gEl.append(prog(n, x - 18 - j * 26, top - 14, rt)));
       }
       const lab = labelOf.get(i);
-      if (lab) gEl.append(tag(lab.text, x, top + 22, lab.team));
+      if (lab) tagLayer.push(tag(lab.text, x, top - 50, lab.team));   // 모둠 이름표는 맨 위 층(다른 칸에 가려지지 않게)
       frag.append(gEl);
     }
-    svg.replaceChildren(frag);
+    frag.append(...tagLayer);
+    svg.replaceChildren(defs, frag);
     if (picked >= 0 && acts) {
       const rv = map.k[picked] === LAND && view.known[picked] ? rivalsOf(st[picked], team) : [];
       svg.append(bubble(pos[picked].x, pos[picked].y - elev(map, picked, student && !view.known[picked]), acts[picked], rv, nameOf, teams));
@@ -220,10 +277,14 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     t.textContent = s;
     return t;
   }
+  /** 모둠 이름표(리본 띠): (x, y) 가 띠 가운데. 작게, 항구 깃발 바로 위에 */
   function tag(text, x, y, team) {
-    const w = Math.max(44, text.length * 15 + 16);
+    const w = Math.max(36, text.length * 12 + 12), hh = 20, t = y - hh / 2, b = y + hh / 2;
+    const tail = (s) => { const o = x + s * (w / 2 - 5), e = x + s * (w / 2 + 10), m = x + s * (w / 2 + 4);
+      return `${f(o)},${f(t + 5)} ${f(e)},${f(t + 5)} ${f(m)},${f(y + 2.5)} ${f(e)},${f(b + 5)} ${f(o)},${f(b + 5)}`; };
     return el("g", { class: `isl-tag ${teamClass(team)}`, "aria-hidden": "true" },
-      el("rect", { x: f(x - w / 2), y: f(y - 14), width: f(w), height: 26, rx: 13 }), txt(text, x, y + 5, 15));
+      el("polygon", { class: "isl-tag__tail", points: tail(-1) }), el("polygon", { class: "isl-tag__tail", points: tail(1) }),
+      el("rect", { x: f(x - w / 2), y: f(t), width: f(w), height: hh, rx: 4 }), txt(text, x, y + 4.5, 12.5));
   }
   function prog(n, x, y, rival = null) {
     return el("g", { class: `isl-prog${rival === null ? "" : ` isl-prog--rival ${teamClass(rival)}`}`, "aria-hidden": "true" },
@@ -234,8 +295,9 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     if (act.kind === "none" && !rivals.length) return g;
     const mine = act.kind === "none" ? "" : act.kind === "light" ? `깃발 높이 ${act.have} / ${act.cost}` : `${rivals.length ? "우리 " : ""}${act.have} / ${act.cost}`;
     if (!rivals.length) {   // 혼자 노리는 칸: 말풍선 하나
-      const w = Math.max(70, mine.length * 13 + 26);
-      g.append(el("rect", { x: f(x - w / 2), y: f(top - 66), width: f(w), height: 36, rx: 18 }),
+      const w = Math.max(70, mine.length * 13 + 26) + 44;   // 양쪽에 작은 깃발 자리
+      const flag = (fx) => el("path", { class: "isl-bubble__flag", d: `M${f(fx)} ${f(top - 57)} v19 M${f(fx)} ${f(top - 57)} l11 4 -11 4z` });
+      g.append(el("rect", { x: f(x - w / 2), y: f(top - 66), width: f(w), height: 36, rx: 18 }), flag(x - w / 2 + 12), flag(x + w / 2 - 22),
         el("polygon", { points: `${f(x - 8)},${f(top - 31)} ${f(x + 8)},${f(top - 31)} ${f(x)},${f(top - 21)}` }),
         txt(mine, x, top - 42, 19));
       return g;
@@ -263,12 +325,12 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
   function edgeCell(c, h) {
     const e = h ? [0, 16, 28, 42][h] : 0, top = c.y - e, d = e + 8, tone = h ? "land" : "sea";
     const n = hash(c.q * 7919 + c.r * 104729);
-    const gEl = el("g", { class: "isl-edge", "aria-hidden": "true" },
+    const gEl = el("g", { class: `isl-edge${h ? " isl-edge--land" : ""}`, "aria-hidden": "true" },
       el("polygon", { class: `isl-side-a--${tone}`, points: quad(vtx(c.x, top, 1), vtx(c.x, top, 2), d) }),
       el("polygon", { class: `isl-side-b--${tone}`, points: quad(vtx(c.x, top, 2), vtx(c.x, top, 3), d) }),
       el("polygon", { class: `isl-top isl-top--${tone}`, points: hexPts(c.x, top) }));
     if (h) {
-      gEl.append(el("polygon", { class: `isl-inner--${h}`, points: hexPts(c.x, top, 0.74) }),
+      gEl.append(el("polygon", { class: `isl-inner--${h}`, points: hexPts(c.x, top, 0.86) }), ...(h <= 2 ? tufts(c.x, top, n) : []),
         use(h >= 3 ? "mount" : h === 2 ? HIGH[n % HIGH.length] : LOW_MANY[n % LOW_MANY.length], c.x, top));
     } else if (n % 3 === 0) gEl.append(use(n % 2 ? "waveA" : "waveB", c.x, top));
     gEl.append(el("polygon", { class: "isl-storm", points: hexPts(c.x, top, 1.02) }));   // 폭풍 그늘

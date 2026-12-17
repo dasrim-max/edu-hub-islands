@@ -12,7 +12,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   const setEl = h("section", { class: "isl-home__set", "aria-label": "경기 설정" });
   const midEl = h("section", { class: "isl-home__mid", "aria-live": "polite" }, loadingBox("경기를 불러오는 중이에요"));
   const hero = h("div", { class: "isl-turn__hero isl-home__art", "aria-hidden": "true" },
-    h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero.svg", import.meta.url).href, alt: "", decoding: "async" }));
+    h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero-map.webp", import.meta.url).href, alt: "", decoding: "async" }));
   root.replaceChildren(h("div", { class: "isl-home3" }, setEl, midEl, hero));
   let matches = [];
 

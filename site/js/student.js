@@ -2,7 +2,7 @@
 //   지도에서 갈 곳(점선 칸)을 누르고 문제를 풀면, 맞힌 정답이 그 칸에 모여요. 틀려도 아무것도 줄지 않아요.
 // 글자 20px 이상·터치 52px 이상은 CSS(.isl-stu)에서. 학생 이름은 me.label·labelFor 만(실명을 적는 칸 없음).
 // 모둠경기는 모둠 점수만 보여 줘요(개인 점수·순위 없음).
-import { h, fill, ACT_TEXT, clock, teamName } from "./common.js";
+import { h, fill, stat, ACT_TEXT, clock, teamName } from "./common.js";
 import { tileName } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { tilesFromView } from "./api-student.js";
@@ -106,7 +106,8 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       showTyped();
     }
     const mine = (s.ranking || []).find((r) => r.team === myTeam());
-    scoreEl.textContent = mine ? `${mine.rank}위 · ${mine.score}점` : "";
+    const scoreText = mine ? `${mine.rank}위 · ${mine.score}점` : "";
+    if (scoreEl.dataset.text !== scoreText) { scoreEl.dataset.text = scoreText; fill(scoreEl, ...(mine ? [stat("trophy", `${mine.rank}위`), stat("coin", `${mine.score}점`)] : [])); }
     qEl.textContent = s.question ? `${s.question.t} = ?` : "";
     updateClock();
     redraw();
@@ -124,7 +125,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     bagEl.dataset.key = key;
     if (!list.length) { fill(bagEl, h("span", { class: "isl-stu__baghint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
     fill(bagEl, ...list.map((x) => h("button", {
-      class: `isl-stu__item${on[x.id] ? " is-on" : ""}`, type: "button", title: x.tip,
+      class: `isl-stu__item${on[x.id] ? " is-on" : ""}`, "data-item": x.id, type: "button", title: x.tip,
       text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 준비됨`) : `${x.name} ${bag[x.id]}`,
       disabled: busy || (on[x.id] && x.id !== "scope"),
       onclick: () => {
