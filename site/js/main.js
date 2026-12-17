@@ -3,7 +3,7 @@
 //   /islands/?m=<경기 id>               교사: 경기(대기 → 진행 중 → 끝)
 //   /islands/?as=student&c=<경기 id>    학생: 그 경기
 //   /islands/?as=student&c=APP_ENTRY_ID 학생(앱 바구니 "앱 전체"): 지금 열린 경기(하나뿐이면 바로)
-//   /islands/?turn=1                    교사: 한 대로 차례 경기(서버 없이 이 기기에서)
+//   /islands/?turn=1                    교사: 한 대로 차례 경기(서버 없이 이 기기에서), &qr=1 이면 바로 "선생님 PC로 보기"(태블릿이 QR 로)
 //   그 밖의 주소(쌤허브가 띄운 창이 아님)   로그인 없는 체험판 = 한 대로 차례 경기(guest). 쌤허브가 띄운 창은 이 탭에 기억돼요(launch=hub)
 import { initApp } from "/shared/app.js";
 import { pickContent } from "/shared/pick.js";
@@ -58,7 +58,7 @@ if (app.role === "guest") {
   const goList = () => { location.href = "./"; };
   const goMatch = (id) => { location.href = `?m=${encodeURIComponent(id)}`; };
   if (q.get("turn") === "1") {
-    mountTurn({ root, onBack: goList, onTitle: setTitle, link: q.get("link") });
+    mountTurn({ root, onBack: goList, onTitle: setTitle, link: q.get("link"), qr: q.get("qr") === "1" });
   } else if (isUuid(m)) {
     await mountMatch({ root, api, matchId: m, nameOf, onBack: goList, onInvite: invite, onTitle: setTitle,
       onNew: (match) => { location.href = `./?mode=new&from=${encodeURIComponent(match.id)}`; } });
@@ -66,6 +66,6 @@ if (app.role === "guest") {
     let preset = null;
     const from = q.get("from");
     if (isUuid(from)) preset = await api.getMatch(from).catch(() => null);
-    await mountList({ root, api, onOpen: goMatch, openNew: q.get("mode") === "new", preset, onTurn: () => { location.href = "?turn=1"; } });
+    await mountList({ root, api, onOpen: goMatch, openNew: q.get("mode") === "new", preset, onTurn: () => { location.href = "?turn=1&qr=1"; } });
   }
 }

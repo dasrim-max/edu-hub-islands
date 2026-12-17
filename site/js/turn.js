@@ -20,7 +20,7 @@ const LOGIN_URL = `/login.html?next=${encodeURIComponent("/islands/?launch=hub")
 const HUB_URL = "/islands/?launch=hub";
 const ZOOM = 1.3;   // 차례 경기 지도는 조금 더 높은 곳에서 봐요(보이는 둘레가 약 30% 넓게): 탐험할 안개가 넓게 보이게
 
-export function mountTurn({ root, guest = false, onBack = null, onTitle = () => {}, link = null }) {
+export function mountTurn({ root, guest = false, onBack = null, onTitle = () => {}, link = null, qr = false }) {
   let g = null;            // 경기 상태(turn-core)
   let queue = [];          // 보이는 문제들
   let picked = -1;         // 고른 칸
@@ -445,6 +445,6 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
 
   function destroy() { stopClock(); clearTimeout(panelTimer); document.removeEventListener("keydown", onKeyDown); relay?.close(); }
 
-  setup();
+  if (qr && !link) watch(); else setup();
   return { destroy };
 }

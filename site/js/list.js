@@ -10,7 +10,7 @@ const store = local("islands");
 export async function mountList({ root, api, onOpen, openNew = false, preset = null, onTurn = null }) {
   const head = h("header", { class: "isl-head" },
     h("div", { class: "isl-head__tools" }, h("span", { class: "isl-head__sp" }),
-      onTurn ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "한 대로 차례 경기", onclick: () => onTurn() }) : null,
+      onTurn ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿 한 대로(QR)", onclick: () => onTurn() }) : null,
       h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "+ 새 경기", onclick: () => create() })),
     h("h1", { class: "isl-title", text: "우리 반 경기" }),
     h("p", { class: "isl-desc", text: "정답을 모아 안개 바다를 걷고 섬을 차지해요. 경기 방식과 문제를 고르고, 학생을 초대한 뒤 시작해요." }));
@@ -24,9 +24,8 @@ export async function mountList({ root, api, onOpen, openNew = false, preset = n
       h("ul", { class: "isl-home__list" },
         way("학생 태블릿 각자", "학생마다 기기로 들어와 겨뤄요. 교사 화면에 바다 전체와 섬별 현황이 보여요.",
           h("button", { class: "ss-btn ss-btn--main ss-btn--sm", type: "button", text: "+ 새 경기", onclick: () => create() })),
-        onTurn ? way("전자칠판 한 대", "모둠이 돌아가며 칠판에서 풀어요(차례 경기).",
-          h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "차례 경기", onclick: () => onTurn() })) : null,
-        onTurn ? way("태블릿 한 대 + 선생님 PC", "차례 경기에서 태블릿으로 하기(QR): 태블릿을 돌려 가며 풀고, PC 화면에 그대로 보여요.", null) : null)));
+        onTurn ? way("태블릿 한 대 + 선생님 PC", "선생님 PC 에 QR 을 띄우고 태블릿으로 찍어요. 모둠이 태블릿을 돌려 가며 풀고, PC 화면에 그대로 보여요.",
+          h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "태블릿 한 대로(QR)", onclick: () => onTurn() })) : null)));
   root.replaceChildren(h("div", { class: "isl-turn__setup" }, h("div", { class: "isl-turn__left" }, head, listEl), hero));
   let matches = [];
 
