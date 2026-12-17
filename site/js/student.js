@@ -180,7 +180,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       else if (!r.right) say(`아까워요. 정답은 ${r.answer}`, "miss");
       else if (r.applied === false) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
       else if (r.done) {
-        const msg = { fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발을 다 올렸어요!" }[kind] || "정답이에요!";
+        const msg = { fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발이 높이 올라갔어요!" }[kind] || "정답이에요!";
         say(msg, "win");
         picked = -1; redraw();   // 다 끝난 칸(깃발을 다 올린 칸 포함)은 내려놓고 다른 칸을 골라요
       } else say("정답이에요!", "ok");

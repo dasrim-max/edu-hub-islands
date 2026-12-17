@@ -319,7 +319,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     else if (!r.right) say(`아까워요. ${q.t} = ${q.a}`, "miss");
     else if (!r.applied) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
     else if (r.done) {
-      say({ fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발을 다 올렸어요!" }[r.kind] || "정답이에요!", "win");
+      say({ fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발이 높이 올라갔어요!" }[r.kind] || "정답이에요!", "win");
       picked = -1;   // 깃발을 다 올린 칸도 내려놓아요
     } else say(r.twice ? "정답 2배! 두 개가 쌓였어요" : "정답이에요!", "ok");
     save();

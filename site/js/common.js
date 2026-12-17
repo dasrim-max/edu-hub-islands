@@ -32,7 +32,7 @@ export const ACT_TEXT = {
   route: { title: "항로 긋기", tip: "우리 배가 지나갈 뱃길이에요. 항로는 빼앗기지 않아요" },
   flag: { title: "깃발 꽂기", tip: "다 모으면 우리 땅이 돼요" },
   capture: { title: "빼앗기", tip: "그 땅의 깃발 높이만큼 정답을 모으면 우리 땅이 돼요" },
-  light: { title: "깃발 올리기", tip: "깃발이 높을수록 빼앗기 어려워요" },
+  light: { title: "깃발 올리기", tip: "깃발을 높이 올리면 다른 모둠이 섬을 차지하기 힘들어요" },
 };
 
 export const when = (iso) => {

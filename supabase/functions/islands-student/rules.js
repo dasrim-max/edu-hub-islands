@@ -204,7 +204,7 @@ function actionBase(map, st, team, idx, now, view) {
   // 섬 칸
   if (t.o === team) {
     const cap = lightCap(map, idx);
-    return t.l >= cap ? { kind: "none", why: "깃발을 다 올렸어요. 다른 칸을 골라요." } : { kind: "light", cost: cap, have: t.l };
+    return t.l >= cap ? { kind: "none", why: "깃발이 높이 올라갔어요. 깃발을 높이 올리면 다른 모둠이 섬을 차지하기 힘들어요." } : { kind: "light", cost: cap, have: t.l };
   }
   if (!view.reach[idx]) return { kind: "none", why: "우리 항로나 섬과 맞닿은 칸만 갈 수 있어요." };
   if (t.o < 0) return { kind: "flag", cost: baseCost(map, idx), have };
