@@ -281,7 +281,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       islesBox(st, shortOf, seen),
       totals ? myClassBox(players) : null,
       h("p", { class: "isl-hint", text: `참가 ${joinedCount}명 · 맞힌 정답 ${total}개${totals ? " · 반 인원에 맞춰 칸마다 필요한 정답 수가 조금씩 달라요" : ""}` }),
-      h("p", { class: "isl-hint", text: "점수 = 우리 땅 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 섬을 모두 가지면 그 섬 점수 2배." }));
+      h("p", { class: "isl-hint", text: "점수 = 우리 땅 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 섬을 모두 가지면 그 섬 점수 2배. 항로는 빼앗기지 않고, 다른 모둠이 지나간 바다도 함께 지나갈 수 있어요." }));
   }
 
   /** 반별 경기: 우리 반 학생만(이 컴퓨터의 실명 표로) 정답 많은 순 5명 */
