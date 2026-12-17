@@ -133,7 +133,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     const txt = ACT_TEXT[act.kind];
     const where = act.kind === "fog" ? "" : act.kind === "route" ? (map.k[picked] === 2 ? "소용돌이 · " : "") : `${tileName(map, picked)} · `;
     targetTitle.textContent = `${where}${txt.title}`;
-    targetTip.textContent = act.kind === "light" ? `불빛 ${act.have} / ${act.cost} · ${txt.tip}` : `정답 ${act.have} / ${act.cost} · ${txt.tip}`;
+    targetTip.textContent = act.kind === "light" ? `깃발 높이 ${act.have} / ${act.cost} · ${txt.tip}` : `정답 ${act.have} / ${act.cost} · ${txt.tip}`;
     meter.hidden = false;
     meter.max = act.cost;
     meter.value = act.have;
@@ -180,9 +180,9 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       else if (!r.right) say(`아까워요. 정답은 ${r.answer}`, "miss");
       else if (r.applied === false) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
       else if (r.done) {
-        const msg = { fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "불빛이 가득해요!" }[kind] || "정답이에요!";
+        const msg = { fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발을 다 올렸어요!" }[kind] || "정답이에요!";
         say(msg, "win");
-        if (kind !== "light") { picked = -1; redraw(); }
+        picked = -1; redraw();   // 다 끝난 칸(깃발을 다 올린 칸 포함)은 내려놓고 다른 칸을 골라요
       } else say("정답이에요!", "ok");
     } catch (e) {
       say(e.message || "답을 보내지 못했어요. 다시 해 주세요.");

@@ -111,7 +111,7 @@ test("규칙: 안개 걷기는 보이는 곳과 맞닿은 칸만, 정답 2개", 
   for (const y of g.nb[edge]) assert.equal(v2.known[y], 1, "걷은 칸의 둘레가 보임");
 });
 
-test("규칙: 깃발·불빛·빼앗기·보호, 점수와 섬 주인", () => {
+test("규칙: 깃발·깃발 높이·빼앗기·보호, 점수와 섬 주인", () => {
   const { map, st, g } = setup();
   // 넓은 섬 하나를 골라 그 섬 바닷가 칸 옆 바다를 두 팀 모두 항로로 둔다
   const big = map.islands.find((x: { size: number }) => x.size >= 2) ?? map.islands[0];
@@ -127,12 +127,12 @@ test("규칙: 깃발·불빛·빼앗기·보호, 점수와 섬 주인", () => {
   assert.equal(tile.o, 0);
   assert.equal(tile.l, cost);
   st[t0] = tile;
-  // 우리 칸: 불빛 올리기
+  // 우리 칸: 깃발 올리기
   act = R.actionFor(map, st, 0, t0, 1000);
   assert.equal(act.kind, "light");
   st[t0] = R.hit(map, st[t0], 0, act, t0, 1000).tile;
   assert.equal(st[t0].l, cost + 1);
-  // 다른 팀: 보호 중에는 못 하고, 끝나면 불빛만큼
+  // 다른 팀: 보호 중에는 못 하고, 끝나면 깃발 높이만큼
   assert.equal(R.actionFor(map, st, 1, t0, 1000).kind, "none");
   const later = 1000 + R.GUARD_MS + 1;
   act = R.actionFor(map, st, 1, t0, later);
@@ -141,7 +141,7 @@ test("규칙: 깃발·불빛·빼앗기·보호, 점수와 섬 주인", () => {
   tile = st[t0];
   for (let i = 0; i < cost + 1; i++) tile = R.hit(map, tile, 1, act, t0, later).tile;
   assert.equal(tile.o, 1);
-  assert.equal(tile.l, cost, "빼앗은 칸의 불빛은 처음 값");
+  assert.equal(tile.l, cost, "빼앗은 칸의 깃발 높이는 처음 값");
   assert.deepEqual(tile.p, {}, "모은 정답은 처음부터");
   st[t0] = tile;
   // 점수: 칸 높이 합, 섬을 모두 가지면 2배

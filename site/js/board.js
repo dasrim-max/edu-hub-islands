@@ -4,7 +4,7 @@
 //   team  : 학생 화면이면 우리 팀 번호(안개·도전 칸을 우리 팀 눈으로), 교사 화면이면 null(안개 없이 전체)
 //   labels: 항구 이름표 [{ team, text }] (교사 화면: "1모둠", "7번")
 // 그림(나무·깃발 등)은 img/art.svg 의 symbol, 색은 css/islands-art.css. 글자는 모두 textContent 로 넣는다.
-import { HOME, LAND, SEA, VORTEX, actionFor, grid, teamView, widenReach } from "./rules.js";
+import { HOME, LAND, SEA, VORTEX, LIGHT_TIMES, actionFor, baseCost, grid, teamView, widenReach } from "./rules.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ART = new URL("../img/art.svg", import.meta.url).href;
@@ -62,6 +62,11 @@ function edgeLand(map, c) {
 }
 
 /** 파도 무늬: 바다 칸 셋에 하나쯤(칸마다 늘 같게) */
+/** 깃발 높이(지키는 힘): 처음 값 → 2배 → 3배(가득)에서 깃대가 높아져요 */
+function flagOf(map, i, t) {
+  const b = baseCost(map, i);
+  return t.l >= b * LIGHT_TIMES ? "flag3" : t.l >= b * 2 ? "flag2" : "flag";
+}
 /** 열린 바다 꾸밈(칸마다 늘 같게): 파도 세 가지·반짝임·물고기 그림자. 단조롭지 않게 열에 일곱 칸쯤 */
 function seaDeco(map, i, route) {
   const r = hash(i * 40503 + map.seed * 13) % 20;
@@ -179,7 +184,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         else {
           const isl = map.islands[map.i[i]];
           gEl.append(use(decoOf(map, i, h, isl), x, top));
-          if (t.o >= 0) gEl.append(use("flag", x - (h >= 2 ? 14 : 0), top + 2));
+          if (t.o >= 0) gEl.append(use(flagOf(map, i, t), x - (h >= 2 ? 14 : 0), top + 2));   // 깃발 높이 = 지키는 힘
           if (t.g > now) gEl.append(use("shield", x + 14, top + 6, { class: "isl-guard" }));
         }
       } else {
@@ -227,7 +232,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
   function bubble(x, top, act, rivals = [], nameOf = (t) => `${t + 1}모둠`, teams = 4) {
     const g = el("g", { class: "isl-bubble", "aria-hidden": "true" });
     if (act.kind === "none" && !rivals.length) return g;
-    const mine = act.kind === "none" ? "" : act.kind === "light" ? `불빛 ${act.have} / ${act.cost}` : `${rivals.length ? "우리 " : ""}${act.have} / ${act.cost}`;
+    const mine = act.kind === "none" ? "" : act.kind === "light" ? `깃발 높이 ${act.have} / ${act.cost}` : `${rivals.length ? "우리 " : ""}${act.have} / ${act.cost}`;
     if (!rivals.length) {   // 혼자 노리는 칸: 말풍선 하나
       const w = Math.max(70, mine.length * 13 + 26);
       g.append(el("rect", { x: f(x - w / 2), y: f(top - 66), width: f(w), height: 36, rx: 18 }),

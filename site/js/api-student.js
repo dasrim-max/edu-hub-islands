@@ -19,7 +19,7 @@ export function createStudentApi({ me, matchId }) {
   };
 }
 
-/** 서버가 보낸 판(칸마다 [주인, 불빛, 우리 정답, 우리 항로, 우리 안개, 보호 초, (다른 모둠이 모은 정답 { 팀: 수 })])을 규칙(rules.js)의 칸 상태로 */
+/** 서버가 보낸 판(칸마다 [주인, 깃발 높이, 우리 정답, 우리 항로, 우리 안개, 보호 초, (다른 모둠이 모은 정답 { 팀: 수 })])을 규칙(rules.js)의 칸 상태로 */
 export function tilesFromView(view, team, now = Date.now()) {
   return (view || []).map(([o, l, p, rt, sn, g, rv]) => ({
     o, l, g: g > 0 ? now + g * 1000 : 0, p: { ...(rv && typeof rv === "object" ? rv : {}), ...(p > 0 ? { [team]: p } : {}) }, rt: rt ? [team] : [], sn: sn ? [team] : [],

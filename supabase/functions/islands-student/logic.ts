@@ -24,7 +24,7 @@ export function tilesFromRows(rows: TileRow[], n: number): Tile[] {
 }
 
 /**
- * 학생에게 보낼 판: 칸마다 [주인, 불빛, 우리가 모은 정답, 우리 항로(0/1), 우리가 걷은 안개(0/1), 보호 남은 초].
+ * 학생에게 보낼 판: 칸마다 [주인, 깃발 높이, 우리가 모은 정답, 우리 항로(0/1), 우리가 걷은 안개(0/1), 보호 남은 초].
  * 다른 팀이 모은 정답·항로·안개는 보내지 않는다(우리 팀이 알 수 있는 것만).
  */
 export function viewFor(st: Tile[], team: number, now: number): (number | Record<string, number>)[][] {

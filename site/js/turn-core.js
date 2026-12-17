@@ -1,7 +1,7 @@
 // 섬피스 바다모험 차례 경기(기기 한 대) 규칙(순수 함수: 화면이 쓰고 시험이 확인). 서버를 쓰지 않아요.
 // 전자칠판·TV 한 대를 모둠이 돌아가며 써요: 모둠 차례가 오면 정해진 시간(차례 시간) 동안 문제를 연달아 풀고,
 // 맞힌 정답은 고른 칸에 쌓여요(판 규칙은 rules.js 그대로). 모둠마다 정한 바퀴만큼 돌면 끝.
-// 보호 시간(GUARD_MS)·불빛 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
+// 보호 시간(GUARD_MS) 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
 import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking, rng, grid, teamView, widenReach, SEA } from "./rules.js";
 import { makeQuestion, normPack, DEFAULT_PACK } from "./problems.js";
 import { cleanName } from "./names.js";

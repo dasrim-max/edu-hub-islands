@@ -5,15 +5,15 @@
 //   안개 걷기(fog)   아직 모르는 칸(보이는 곳과 맞닿음)  정답 2개 → 그 칸과 둘레가 보임
 //   항로 긋기(route) 바다 칸(우리 땅·항로와 맞닿음)      정답 1개(소용돌이 4개) → 우리 항로. 항로는 빼앗기지 않음
 //   깃발(flag)       빈 섬 칸(우리 땅·항로와 맞닿음)     작은 섬 3 · 바닷가 4 · 언덕 8 · 산꼭대기 12 → 우리 칸
-//   빼앗기(capture)  다른 팀 칸(우리 땅·항로와 맞닿음)   그 칸의 불빛만큼 → 우리 칸(불빛은 처음 값, 잠깐 보호)
-//   불빛(light)      우리 칸                              불빛 +1 (최대 = 처음 값 × 3)
+//   빼앗기(capture)  다른 팀 칸(우리 땅·항로와 맞닿음)   그 칸의 깃발 높이만큼 → 우리 칸(깃발 높이는 처음 값, 잠깐 보호)
+//   깃발 올리기(light) 우리 칸                            깃발 높이 +1 (최대 = 처음 값 × 3)
 // 점수: 우리 칸 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 2칸 이상 섬을 모두 가지면 그 섬 점수 2배(섬 주인).
 // 항구(모항, 코드 이름 home)는 빼앗을 수 없다. 틀려도 아무것도 줄지 않는다.
 
 export const SEA = 0, LAND = 1, VORTEX = 2, HOME = 3;
 export const FOG_COST = 2, ROUTE_COST = 1, VORTEX_COST = 4;
 export const GUARD_MS = 30_000;          // 새로 얻은 칸은 30초 동안 빼앗기지 않음
-export const LIGHT_TIMES = 3;            // 최대 불빛 = 처음 값 × 3
+export const LIGHT_TIMES = 3;            // 최대 깃발 높이 = 처음 값 × 3 (코드 이름 light·l 은 그대로)
 export const HOME_VIEW = 2;              // 항구 둘레 처음부터 보이는 거리
 export const MAX_TEAMS = 36;
 
@@ -133,10 +133,10 @@ export function generateMap({ teams, solo = false, seed = 1, grow: more = 0 }) {
 }
 
 // ── 칸 상태 ──
-// 칸마다: { o: 주인 팀(-1 없음), l: 불빛, g: 보호 끝(ms), p: { 팀: 모은 정답 }, rt: [항로 팀], sn: [안개 걷은 팀] }
+// 칸마다: { o: 주인 팀(-1 없음), l: 깃발 높이(지키는 힘), g: 보호 끝(ms), p: { 팀: 모은 정답 }, rt: [항로 팀], sn: [안개 걷은 팀] }
 export const emptyTile = () => ({ o: -1, l: 0, g: 0, p: {}, rt: [], sn: [] });
 
-/** 섬 칸의 처음 값(깃발에 드는 정답 = 빼앗긴 뒤 처음 불빛) */
+/** 섬 칸의 처음 값(깃발에 드는 정답 = 빼앗긴 뒤 처음 깃발 높이) */
 export function baseCost(map, idx) {
   const hh = map.h[idx];
   if (hh >= 3) return 12;
@@ -204,7 +204,7 @@ function actionBase(map, st, team, idx, now, view) {
   // 섬 칸
   if (t.o === team) {
     const cap = lightCap(map, idx);
-    return t.l >= cap ? { kind: "none", why: "불빛이 가득해요." } : { kind: "light", cost: cap, have: t.l };
+    return t.l >= cap ? { kind: "none", why: "깃발을 다 올렸어요. 다른 칸을 골라요." } : { kind: "light", cost: cap, have: t.l };
   }
   if (!view.reach[idx]) return { kind: "none", why: "우리 항로나 섬과 맞닿은 칸만 갈 수 있어요." };
   if (t.o < 0) return { kind: "flag", cost: baseCost(map, idx), have };
