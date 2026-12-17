@@ -288,3 +288,10 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
   .isl-tv--fit .isl-tv__side { max-height: none; }
 }
 .isl-app:has(.isl-tv--fit) { padding-bottom: 12px; }
+/* 정식판 첫 화면: 체험판과 같은 두 칸(왼쪽 경기 목록, 오른쪽 바다 그림 + 하는 방법) */
+.isl-app:has(> .isl-turn__setup) { max-width: 1800px; padding-bottom: 16px; }
+.isl-home__list { display: grid; gap: 10px; }
+.isl-home__way { display: grid; gap: 4px; }
+.isl-home__way b { font-size: 16px; }
+.isl-home__way span { font-size: 14px; color: var(--ss-mut); }
+.isl-home__way .ss-btn { justify-self: start; }
