@@ -23,7 +23,28 @@ const f = (n) => n.toFixed(1);
 const hexPts = (cx, cy, sc = 1) => ANG.map((a) => `${f(cx + S * sc * Math.cos(a))},${f(cy + S * sc * Math.sin(a) * K)}`).join(" ");
 const vtx = (cx, cy, j) => [cx + S * Math.cos(ANG[j]), cy + S * Math.sin(ANG[j]) * K];
 const quad = (a, b, d) => [a, b, [b[0], b[1] + d], [a[0], a[1] + d]].map((p) => `${f(p[0])},${f(p[1])}`).join(" ");
-const use = (id, cx, top, extra = {}) => el("use", { href: `${ART}#${id}`, x: f(cx - 40), y: f(top - 60), width: 80, height: 80, ...extra });
+const PIC = new URL("../img/map/", import.meta.url).href;
+/**
+ * 그림 파일(img/map/*.webp, 양피지 바다 모험 화풍)로 그리는 꾸밈: 이름 → [파일, 너비, 가로/세로, 바닥 위치]. 없는 이름은 art.svg 의 symbol.
+ * 바닥 위치는 칸 가운데(top)에서 그림 아래끝까지의 거리.
+ */
+const PICS = {
+  home: ["prop-home", 50, 334 / 360, 10], tree: ["prop-roundtree", 40, 360 / 332, 6], roundtree: ["prop-roundtree", 38, 360 / 332, 6],
+  fruit: ["prop-fruit", 34, 335 / 360, 6], palm: ["prop-palm", 30, 291 / 360, 6], flowers: ["prop-flowers", 42, 360 / 226, 8],
+  shore: ["prop-rock", 30, 360 / 257, 6], hill: ["prop-bush", 46, 360 / 247, 8], mount: ["prop-rock", 50, 360 / 257, 8],
+  fogA: ["prop-cloud", 60, 360 / 239, 12], fogB: ["prop-cloud", 48, 360 / 239, 10], stormA: ["prop-storm", 46, 360 / 316, 6], stormB: ["prop-storm", 38, 360 / 316, 4],
+  waveA: ["prop-wave", 32, 360 / 172, 6], waveB: ["prop-wave", 24, 360 / 172, 4], glint: ["prop-sparkle", 22, 360 / 343, 4],
+  fish: ["prop-fish", 28, 360 / 226, 6], vortex: ["prop-vortex", 54, 360 / 246, 12], box: ["prop-bottle", 26, 305 / 360, 6],
+};
+const sym = (id, cx, top, extra = {}) => el("use", { href: `${ART}#${id}`, x: f(cx - 40), y: f(top - 60), width: 80, height: 80, ...extra });
+function use(id, cx, top, extra = {}) {
+  const p = PICS[id];
+  if (!p) return sym(id, cx, top, extra);
+  const [file, w, ar, g] = p, h = w / ar;
+  const img = el("image", { href: `${PIC}${file}.webp`, x: f(cx - w / 2), y: f(top + g - h), width: f(w), height: f(h), ...extra,
+    class: `isl-pic isl-pic--${id}${extra.class ? ` ${extra.class}` : ""}` });
+  return id === "home" ? el("g", {}, img, sym("homeflag", cx, top)) : img;   // 항구 깃발은 모둠 색이라 코드로
+}
 /** 섬 꾸밈(칸마다 늘 같은 그림): 산 > 언덕 숲 > 낮은 땅의 나무 여러 가지 */
 const LOW_SOLO = ["palm", "tree", "pine", "roundtree", "fruit"];
 const LOW_MANY = ["shore", "tree", "pine", "roundtree", "flowers", "palm", "shore", "fruit"];
@@ -56,6 +77,10 @@ function artDefs() {
   const d = el("defs");
   GRADS.forEach(([tag, id, at, n]) => d.append(el(tag, { id: `isl-g-${id}`, ...at },
     ...STOPS[n].map((o, k) => el("stop", { offset: o, class: `isl-gs-${id}-${k}` })))));
+  // 바닥 무늬(위에서 본 그림)를 판 전체에 깔고 칸 모양으로 잘라 써요. 비스듬히 누른 판이라 세로를 K 만큼 줄여요
+  [["grass", 120], ["sea", 160], ["route", 160], ["deep", 170], ["shallow", 150]].forEach(([id, n]) =>
+    d.append(el("pattern", { id: `isl-p-${id}`, patternUnits: "userSpaceOnUse", width: n, height: f(n * K) },
+      el("image", { href: `${PIC}tex-${id}.webp`, width: n, height: f(n * K), preserveAspectRatio: "none" }))));
   d.append(el("filter", { id: "isl-f-shadow", x: "-20%", y: "-20%", width: "140%", height: "160%" },
     el("feDropShadow", { class: "isl-fx-shadow", dx: 0, dy: 5, stdDeviation: 4 })));
   d.append(el("filter", { id: "isl-f-glow", x: "-30%", y: "-30%", width: "160%", height: "160%" },
@@ -334,7 +359,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         use(h >= 3 ? "mount" : h === 2 ? HIGH[n % HIGH.length] : LOW_MANY[n % LOW_MANY.length], c.x, top));
     } else if (n % 3 === 0) gEl.append(use(n % 2 ? "waveA" : "waveB", c.x, top));
     gEl.append(el("polygon", { class: "isl-storm", points: hexPts(c.x, top, 1.02) }));   // 폭풍 그늘
-    if (n % 6 === 0) gEl.append(use(n % 5 === 0 ? "stormB" : "stormA", c.x, top));        // 먹구름·빗줄기
+    if (n % 8 === 0) gEl.append(use(n % 5 === 0 ? "stormB" : "stormA", c.x, top));        // 먹구름·빗줄기
     return gEl;
   }
 

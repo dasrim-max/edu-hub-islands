@@ -101,3 +101,16 @@
 .isl-tv__map.is-wait { background: url("../img/hero-map.webp") center 60% / cover no-repeat; }
 .isl-tv__map.is-wait .isl-board { visibility: hidden; }
 .isl-own { fill: currentColor; opacity: .5; }   /* 차지한 땅: 모둠 색을 반투명하게 덮어요 */
+
+/* 그림 파일 화풍(2026-12-17): 바닥 무늬(board.js 의 #isl-p-*)와 부품 그림(img/map/*.webp). 무늬가 없을 때는 위의 그라데이션 */
+.isl-top--sea { fill: url(#isl-p-sea); }
+.isl-top--route { fill: url(#isl-p-route); }
+.isl-edge .isl-top--sea { fill: url(#isl-p-deep); }
+.isl-inner--1, .isl-inner--2 { fill: url(#isl-p-grass); }
+.isl-inner--2 { filter: saturate(.85) brightness(.92); }
+.isl-shallow { fill: url(#isl-p-shallow); opacity: .9; }
+.isl-tuft, .isl-bloom--0, .isl-bloom--1, .isl-bloom--2 { display: none; }   /* 풀·꽃은 잔디 무늬에 있어요 */
+.isl-pic { pointer-events: none; }
+.isl-pic--fish { opacity: .55; }
+.isl-pic--glint { opacity: .9; }
+.isl-pic--fogA, .isl-pic--fogB { opacity: .96; }
