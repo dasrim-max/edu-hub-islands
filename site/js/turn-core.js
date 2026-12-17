@@ -2,7 +2,7 @@
 // 전자칠판·TV 한 대를 모둠이 돌아가며 써요: 모둠 차례가 오면 정해진 시간(차례 시간) 동안 문제를 연달아 풀고,
 // 맞힌 정답은 고른 칸에 쌓여요(판 규칙은 rules.js 그대로). 모둠마다 정한 바퀴만큼 돌면 끝.
 // 보호 시간(GUARD_MS) 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
-import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking, rng, grid, teamView, widenReach, SEA } from "./rules.js";
+import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking, rng, grid, teamView, widenReach, placeBoxes, SEA } from "./rules.js";
 import { makeQuestion, normPack, DEFAULT_PACK } from "./problems.js";
 import { cleanName } from "./names.js";
 
@@ -20,6 +20,7 @@ const sizeOf = (id) => MAP_SIZES.find((x) => x.id === id) || MAP_SIZES[1];
 /** 이 설정으로 만들 지도의 칸 수 */
 export const mapCells = (cfg) => cellCount(mapRadius(cfg.groups, false, sizeOf(cfg.size).more));
 export const QUEUE = 4;
+export { placeBoxes };   // 미스터리 상자 자리는 정식판과 같은 규칙(rules.js)
 
 /** 아이템: 바다의 미스터리 상자에 항로를 그으면 하나 얻어요(모둠 가방, 자기 차례에 써요) */
 export const ITEMS = [
@@ -29,20 +30,6 @@ export const ITEMS = [
 ];
 const emptyBag = () => ({ scope: 0, step: 0, double: 0 });
 const newCur = () => ({ right: 0, wrong: 0, gained: 0, extend: false, double: false });
-
-/** 미스터리 상자 자리: 바다 칸 중 항구에서 두 칸 이상 떨어진 곳에 (모둠 수 × 2 + 2)개 */
-export function placeBoxes(map, groups, seed) {
-  const g = grid(map.R), rnd = rng((seed ^ 0x5bd1e995) >>> 0);
-  const homes = map.homes.slice(0, groups);
-  const cand = [...map.k.keys()].filter((i) => map.k[i] === SEA && homes.every((h) => g.dist(i, h) >= 2));
-  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
-  const out = [];
-  for (const i of cand) {   // 상자끼리 붙지 않게
-    if (out.length >= groups * 2 + 2) break;
-    if (out.every((x) => g.dist(x, i) >= 2)) out.push(i);
-  }
-  return out.sort((a, b) => a - b);
-}
 
 /** 예전에 저장한 경기(상자·가방 없음)도 이어서 하게 채워요 */
 function upgrade(g) {

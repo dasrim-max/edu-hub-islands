@@ -14,6 +14,8 @@ export function createStudentApi({ me, matchId }) {
     state: () => call("state"),
     /** 답 내기: qn = 문제 번호, tile = 고른 칸 번호. 돌려주는 값은 state + result */
     answer: (qn, answer, tile) => call("answer", { qn, answer, tile }),
+    /** 아이템 쓰기: id = scope(망원경, tile = 볼 칸) | step(한 칸 더) | double(정답 2배). 돌려주는 값은 state + result { used, why } */
+    item: (id, tile) => call("item", { id, tile }),
     /** 판 모양을 다시 받기(다음 state 에) */
     forgetMap: () => { haveMap = false; },
   };

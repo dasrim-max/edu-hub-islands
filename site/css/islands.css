@@ -360,3 +360,12 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
   .isl-home__panel { padding: 10px 14px 12px; }
   .isl-home__panel > .isl-home__hints, .isl-home__panel > .isl-field { padding-bottom: 8px; }
 }
+
+/* 학생 화면 아이템 가방(정식판): 글자 20px·누르는 곳 52px 이상 */
+.isl-stu__bag { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.isl-stu__bag:empty { display: none; }
+.isl-stu__baghint { font-size: 20px; opacity: .7; }
+.isl-stu__item { min-height: 52px; padding: 0 16px; border-radius: 999px; font-family: inherit; font-weight: 700; font-size: 20px; line-height: 1;
+  border: 2px solid var(--as-acc, var(--ap-accent)); background: var(--as-card, var(--ap-card)); color: var(--as-acc, var(--ap-accent)); cursor: pointer; }
+.isl-stu__item.is-on { background: var(--as-acc, var(--ap-accent)); color: var(--as-on-acc, #fff); }
+.isl-stu__item:disabled { cursor: default; }

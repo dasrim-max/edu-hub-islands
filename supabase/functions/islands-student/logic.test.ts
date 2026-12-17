@@ -345,3 +345,22 @@ test("반별 경기: 반 인원에 맞춘 정답 수(classMult · actionFor mult
   assert.ok(R.actionFor(map, st, 0, fog, 0, R.teamView(map, st, 0), 0.1).cost >= 1, "최소 1");
   assert.ok(g.cells.length > 0);
 });
+
+test("미스터리 상자: 판마다 같은 자리, 항구와 떨어지고 서로 붙지 않음, 처음 항로가 그어지면 열림", () => {
+  const map = R.generateMap({ teams: 4, seed: 11 });
+  const a = R.placeBoxes(map, 4), b = R.placeBoxes(map, 4);
+  assert.deepEqual(a, b, "같은 판 = 같은 상자 자리(서버·교사 화면·학생 화면이 따로 계산해도 같음)");
+  assert.equal(a.length, 10);
+  const g = R.grid(map.R);
+  for (const x of a) {
+    assert.equal(map.k[x], R.SEA);
+    for (const h of map.homes.slice(0, 4)) assert.ok(g.dist(x, h) >= 2);
+    for (const y of a) if (y !== x) assert.ok(g.dist(x, y) >= 2);
+  }
+  const st = map.k.map(() => R.emptyTile());
+  assert.equal(R.boxesLeft(a, st).length, 10);
+  st[a[0]].rt = [2];
+  assert.deepEqual(R.boxesLeft(a, st), a.slice(1), "항로가 있는 상자 칸 = 열린 상자");
+  assert.deepEqual(R.scopeCells(map, a[0]).sort(), [a[0], ...g.nb[a[0]]].sort());
+  assert.deepEqual(R.ITEM_IDS, ["scope", "step", "double"]);
+});

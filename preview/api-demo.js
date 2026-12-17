@@ -1,7 +1,7 @@
 // 가짜 서버(브라우저 저장소 localStorage): 교사 api-teacher.js·학생 api-student.js 와 같은 모양. 배포하지 않아요(site/ 밖).
 // 같은 브라우저에서 교사 화면 탭과 학생 화면 탭이 같은 데이터를 봐요. 규칙·문제는 실제와 같은 site/js/rules.js·problems.js 를 써요.
 // 서버 함수(supabase/functions/islands-student/index.ts)와 DB 함수(islands_start·islands_join)가 하는 일을 흉내 내요.
-import { actionFor, classMult, emptyTile, hit, ranking, scores, teamView } from "../site/js/rules.js";
+import { ITEM_IDS, ITEM_SECS, actionFor, boxesLeft, classMult, emptyTile, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "../site/js/rules.js";
 import { isRight, makeQuestion, normPack } from "../site/js/problems.js";
 
 const KEY = "isl-demo-v1";
@@ -99,14 +99,26 @@ function join(m, sid) {
   return p;
 }
 
-/** 칸 하나에 정답 하나(서버 answer 의 칸 고치기) */
+const teamRow = (m, team) => db.teams.find((t) => t.match_id === m.id && t.idx === team);
+const fxOn = (row, k) => !!row?.fx?.[k] && row.fx[k] > Date.now();
+/** 칸 하나에 정답 하나(서버 answer 의 칸 고치기: 한 칸 더·정답 2배·미스터리 상자까지) */
 function applyHit(m, team, tile) {
-  const st = stOf(m.id);
-  const act = actionFor(m.map, st, team, tile, Date.now(), teamView(m.map, st, team));
+  const st = stOf(m.id), row = teamRow(m, team), now = Date.now();
+  const view = fxOn(row, "step") ? widenReach(teamView(m.map, st, team)) : teamView(m.map, st, team);
+  const act = actionFor(m.map, st, team, tile, now, view);
   if (act.kind === "none") return { applied: false, why: act.why };
-  const out = hit(m.map, st[tile], team, act, tile, Date.now());
+  let out = hit(m.map, st[tile], team, act, tile, now), twice = false;
+  if (fxOn(row, "double") && !out.done) {
+    const st2 = st.slice(); st2[tile] = out.tile;
+    const again = actionFor(m.map, st2, team, tile, now, view);
+    if (again.kind === act.kind) { out = hit(m.map, out.tile, team, again, tile, now); twice = true; }
+  }
+  const boxes = placeBoxes(m.map, db.teams.filter((t) => t.match_id === m.id).length);
+  const opened = act.kind === "route" && out.done && boxes.includes(tile) && !st[tile].rt.length;
   writeTile(m.id, tile, out.tile);
-  return { applied: true, kind: act.kind, done: out.done, gained: out.gained };
+  const r = { applied: true, kind: act.kind, done: out.done, gained: out.gained, twice };
+  if (opened && row) { const f = ITEM_IDS[Math.floor(Math.random() * ITEM_IDS.length)]; row.bag = { ...(row.bag || {}), [f]: ((row.bag || {})[f] || 0) + 1 }; r.found = f; }
+  return r;
 }
 
 function stateFor(m, p, haveMap, extra = {}) {
@@ -121,7 +133,9 @@ function stateFor(m, p, haveMap, extra = {}) {
   const list = ranking(scores(m.map, st, teams.length), correct).map((x, i) => ({ rank: i + 1, ...x, correct: correct[x.team] || 0,
     label: m.mode === "solo" ? null : `${x.team + 1}모둠`, student: m.mode === "solo" ? stuOf(teams[x.team]?.student_id) : null }));
   const now = Date.now();
+  const row = teamRow(m, p.team), left = (k) => (fxOn(row, k) ? Math.ceil((row.fx[k] - now) / 1000) : 0);
   return { ...base, me, question: status === "running" && p.q ? { n: p.qn, t: p.q.t } : null, map: haveMap ? undefined : m.map,
+    boxes: boxesLeft(placeBoxes(m.map, teams.length), st), bag: Object.fromEntries(ITEM_IDS.map((k) => [k, row?.bag?.[k] || 0])), fx: { step: left("step"), double: left("double") },
     tiles: st.map((t) => {
       const row = [t.o, t.l, t.p[p.team] ?? 0, t.rt.includes(p.team) ? 1 : 0, t.sn.includes(p.team) ? 1 : 0, t.g > now ? Math.ceil((t.g - now) / 1000) : 0];
       const rv = Object.fromEntries(Object.entries(t.p).filter(([k, v]) => k !== String(p.team) && v > 0));
@@ -165,8 +179,31 @@ export function createStudentApi({ studentId, matchId }) {
       save();
       return done(stateFor(m, p, haveMap, { result }));
     },
+    async item(id, tile) {
+      await delay();
+      const m = ctx();
+      const p = join(m, studentId);
+      if (m.status !== "running" || timeUp(m)) return done(stateFor(m, p, haveMap, { result: { late: true } }));
+      const row = teamRow(m, p.team);
+      if (!((row?.bag?.[id] || 0) > 0)) return done(stateFor(m, p, haveMap, { result: { used: null, why: "가방에 없어요. 다른 친구가 먼저 썼을 수 있어요." } }));
+      if (id !== "scope" && fxOn(row, id)) return done(stateFor(m, p, haveMap, { result: { used: null, why: "벌써 쓰고 있어요. 끝나면 다시 쓸 수 있어요." } }));
+      if (id === "scope" && !Number.isInteger(tile)) return done(stateFor(m, p, haveMap, { result: { used: null, why: "망원경으로 볼 곳을 눌러요." } }));
+      row.bag = { ...row.bag, [id]: row.bag[id] - 1 };
+      if (id === "scope") { const st = stOf(m.id); for (const i of scopeCells(m.map, tile)) if (!st[i].sn.includes(p.team)) writeTile(m.id, i, { ...st[i], sn: [...st[i].sn, p.team] }); }
+      else row.fx = { ...(row.fx || {}), [id]: Date.now() + ITEM_SECS[id] * 1000 };
+      save();
+      return done(stateFor(m, p, haveMap, { result: { used: id } }));
+    },
     forgetMap() { haveMap = false; },
   };
+}
+/** 시안: 학생 팀 가방에 아이템 넣기 */
+export function fakeBag(bag = { scope: 1, step: 1, double: 1 }) {
+  sync();
+  const m = db.matches.find((x) => x.status === "running");
+  const p = m && db.players.find((x) => x.match_id === m.id && x.student_id === "stu-1");
+  const row = p && teamRow(m, p.team);
+  if (row) { row.bag = { ...bag }; save(); }
 }
 
 /** 시안용 가짜 학생: n 명이 들어온다 */
