@@ -303,7 +303,7 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-myclass__row { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
 .isl-myclass__n { font-variant-numeric: tabular-nums; color: var(--ss-mut); }
 /* 정식판 첫 화면 세 칸: 설정 | 만든 경기 | 그림 */
-.isl-home3 { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr) minmax(0, .8fr); gap: 24px; align-items: stretch;
+.isl-home3 { display: grid; grid-template-columns: minmax(0, 540px) minmax(260px, 360px) minmax(0, 1fr); gap: 24px; align-items: stretch;
   min-height: calc(100vh - 40px); min-height: calc(100dvh - 40px); }
 .isl-home__set, .isl-home__mid { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .isl-home__set .isl-form { gap: 10px; }
@@ -316,14 +316,13 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-home__make { justify-self: start; min-height: 52px; padding: 0 28px; font-size: 20px; }
 .isl-home__open { display: grid; gap: 12px; }
 .isl-home__game { display: grid; gap: 8px; justify-items: start; padding: 20px; box-shadow: var(--as-sh, var(--ap-shadow)); }
-.isl-home__name { font: 400 30px/1.25 var(--as-fh, var(--ss-font-display)); }
+.isl-home__name { font: 400 24px/1.25 var(--as-fh, var(--ss-font-display)); }
 .isl-home__code { display: flex; align-items: baseline; gap: 10px; }
-.isl-home__code b { font: 400 32px/1.1 var(--as-fh, var(--ss-font-display)); letter-spacing: .12em; }
-.isl-home__go { min-height: 56px; padding: 0 32px; font-size: 22px; }
+.isl-home__code b { font: 400 28px/1.1 var(--as-fh, var(--ss-font-display)); letter-spacing: .12em; }
+.isl-home__go { min-height: 56px; padding: 0 24px; font-size: 20px; justify-self: stretch; }
 .isl-home__none { padding: 12px 0; }
-.isl-home__done { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .isl-home__art { border-radius: var(--as-rad, 18px); }
-@media (max-width: 1280px) { .isl-home3 { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); } .isl-home__art { display: none; } }
+@media (max-width: 1100px) { .isl-home3 { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); } .isl-home__art { display: none; } }
 @media (max-width: 860px) { .isl-home3 { grid-template-columns: minmax(0, 1fr); min-height: 0; } .isl-home__lv { grid-template-columns: minmax(0, 1fr); } }
 .isl-home__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 999px; background: var(--as-card, var(--ap-card)); }
 .isl-home__set .isl-home__tabs .isl-seg__b span { display: flex; min-height: 48px; font-size: 18px; justify-content: center; }
@@ -333,3 +332,24 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 
 /* 웹앱 설치: 아이패드 "홈 화면에 추가" 안내 순서 */
 .isl-steps { margin: 0 0 12px; padding-left: 1.4em; display: grid; gap: 8px; line-height: 1.5; }
+
+/* 첫 화면 설정: 탭 아래를 한 구역으로 */
+.isl-home__panel { padding: 14px 16px 16px; border: 1px solid var(--ap-sep); border-radius: var(--as-rad, 18px); background: var(--as-card, var(--ap-card)); }
+.isl-home__panel .isl-home__hint { min-height: 0; margin: 0; }
+.isl-home__done { grid-template-columns: minmax(0, 1fr); }
+/* 태블릿(가로 1100~1366, 세로 900 이하): 한 화면에 들어가게 촘촘히 */
+@media (max-height: 900px) and (min-width: 861px) {
+  .isl-app:has(> .isl-home3) { padding-bottom: 8px; }
+  .isl-home__set { gap: 8px; }
+  .isl-home__set .isl-desc { font-size: 14px; margin: 0; }
+  .isl-home__set .isl-form { gap: 8px; }
+  .isl-home__set .isl-field legend { font-size: 15px; margin-bottom: 2px; }
+  .isl-home__set .isl-home__tabs .isl-seg__b span { min-height: 42px; font-size: 17px; }
+  .isl-home__set .isl-seg__b span { min-height: 36px; }
+  .isl-home__set .isl-radio { padding: 4px 10px; }
+  .isl-home__set .isl-check { padding: 6px 10px; }
+  .isl-home__make { min-height: 48px; font-size: 18px; }
+}
+.isl-home__last { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
+/* 지난 경기가 많으면 가운데 칸만 스크롤(화면 전체는 한 화면 그대로) */
+@media (min-width: 861px) { .isl-home__mid { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; } }
