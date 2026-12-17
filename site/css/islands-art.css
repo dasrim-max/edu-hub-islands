@@ -76,6 +76,7 @@
 .isl-bubble > rect { stroke: #FDF7EA; stroke-width: 3; }
 .isl-bubble__flag { fill: #F28C28; stroke: #F28C28; stroke-width: 2; stroke-linejoin: round; }
 .isl-bubble text, .isl-tag text { fill: #ffffff; font-weight: 800; font-family: var(--as-ff, var(--ss-font-body, sans-serif)); }
+.isl-tag { filter: url(#isl-f-shadow); }
 .isl-tag rect { fill: currentColor; stroke: #FDF7EA; stroke-width: 2.5; }
 .isl-tag__tail { fill: currentColor; filter: brightness(.72); stroke: #FDF7EA; stroke-width: 2; }
 .isl-prog circle { fill: var(--isl-ink); stroke: var(--isl-line); stroke-width: 2; }

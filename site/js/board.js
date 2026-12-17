@@ -257,7 +257,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         if (land && !fog && kind === LAND) rivalsOf(t, team).slice(0, 3).forEach(([rt, n], j) => gEl.append(prog(n, x - 18 - j * 26, top - 14, rt)));
       }
       const lab = labelOf.get(i);
-      if (lab) tagLayer.push(tag(lab.text, x, top - 50, lab.team));   // 모둠 이름표는 맨 위 층(다른 칸에 가려지지 않게)
+      if (lab) tagLayer.push(tag(lab.text, x, top + S * K * 0.72, lab.team));   // 모둠 이름표: 항구 땅 앞쪽에 붙인 리본, 맨 위 층(다른 칸에 가려지지 않게)
       frag.append(gEl);
     }
     frag.append(...tagLayer);
@@ -277,14 +277,14 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     t.textContent = s;
     return t;
   }
-  /** 모둠 이름표(리본 띠): (x, y) 가 띠 가운데. 작게, 항구 깃발 바로 위에 */
+  /** 모둠 이름표(리본 띠): (x, y) 가 띠 가운데. 항구 땅 앞쪽 가장자리에 붙는다 */
   function tag(text, x, y, team) {
-    const w = Math.max(36, text.length * 12 + 12), hh = 20, t = y - hh / 2, b = y + hh / 2;
+    const w = Math.max(44, text.length * 13 + 16), hh = 22, t = y - hh / 2, b = y + hh / 2;
     const tail = (s) => { const o = x + s * (w / 2 - 5), e = x + s * (w / 2 + 10), m = x + s * (w / 2 + 4);
       return `${f(o)},${f(t + 5)} ${f(e)},${f(t + 5)} ${f(m)},${f(y + 2.5)} ${f(e)},${f(b + 5)} ${f(o)},${f(b + 5)}`; };
     return el("g", { class: `isl-tag ${teamClass(team)}`, "aria-hidden": "true" },
       el("polygon", { class: "isl-tag__tail", points: tail(-1) }), el("polygon", { class: "isl-tag__tail", points: tail(1) }),
-      el("rect", { x: f(x - w / 2), y: f(t), width: f(w), height: hh, rx: 4 }), txt(text, x, y + 4.5, 12.5));
+      el("rect", { x: f(x - w / 2), y: f(t), width: f(w), height: hh, rx: 4 }), txt(text, x, y + 5, 13.5));
   }
   function prog(n, x, y, rival = null) {
     return el("g", { class: `isl-prog${rival === null ? "" : ` isl-prog--rival ${teamClass(rival)}`}`, "aria-hidden": "true" },
