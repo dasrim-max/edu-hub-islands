@@ -60,7 +60,10 @@ export function friendly(err) {
   const m = String(err?.message || "");
   if (err?.code === "42501" || /row-level security|permission denied|권한/i.test(m)) return "권한이 없어요. 로그인 상태와 선생님 인증을 확인해 주세요.";
   if (err?.code === "23505") return "이미 열린 경기가 있어요. 그 경기를 끝낸 뒤 새로 만들어 주세요.";
-  if (err?.code === "23514" || err?.code === "P0001") return m || "지금은 할 수 없어요.";
+  // 우리 DB 함수가 낸 한국어 문구는 그대로, DB 제약 위반 영어 원문(…violates check constraint…)은 보여 주지 않는다
+  const kind = ["23514", "P0001", "P0002"].includes(err?.code);
+  if (kind && /[가-힣]/.test(m)) return m;
+  if (kind) return "지금 상태에서는 할 수 없어요. 경기 목록을 새로 불러온 뒤 다시 해 주세요.";
   if (/Failed to fetch|NetworkError|network/i.test(m)) return "인터넷 연결이 불안정해요. 연결을 확인하고 다시 해 주세요.";
   return "저장하지 못했어요. 잠시 뒤에 다시 해 주세요.";
 }

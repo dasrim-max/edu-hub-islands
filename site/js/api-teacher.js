@@ -37,8 +37,10 @@ export function createTeacherApi(hub) {
       return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: mode === "solo" || mode === "class" ? null : groups, names: mode === "solo" || mode === "class" ? [] : names, pack, minutes }).select(M_COLS).single());
     },
     async deleteMatch(id) { take(await sb.from("islands_matches").delete().eq("id", id)); },
+    /** 경기 끝내기: 시작 전(대기) 경기는 지도·기록이 없어 지우고, 진행 중 경기만 끝남으로 바꾼다(DB 제약: 끝난 경기는 지도·시작 시간이 있어야 함) */
     async endMatch(id) {
-      take(await sb.from("islands_matches").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", id).neq("status", "ended"));
+      take(await sb.from("islands_matches").delete().eq("id", id).eq("status", "lobby"));
+      take(await sb.from("islands_matches").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", id).eq("status", "running"));
     },
     /** 경기 시작: 화면이 만든 판(rules.generateMap)을 넘기면 DB 함수가 칸·팀을 만들고 시계를 건다 */
     async start(id, map) { return take(await sb.rpc("islands_start", { p_match: id, p_map: map })); },
