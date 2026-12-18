@@ -6,7 +6,7 @@ export const SLUG = "islands";
 export const APP_NAME = "섬피스 바다모험";
 export const VERSION = "1.0";   // 선생님이 정할 때만 올려요. initApp({ appVersion }) 로 넘겨 쌤허브 앱 이름표에 보여요
 export const FN = "islands-student";
-export const QUIZ_GRADES = [1, 2];  // 문제 고르기에 보일 학년(선생님 결정 2026-12-18: 지금은 1·2학년만. 5·6학년은 공통 모듈에 있음)
+export const QUIZ_GRADES = [1, 2, 5, 6];  // 문제 고르기에 보일 학년(5·6학년은 아이스크림 표가 들어와 2026-12-18 열음. "5~6 성취기준"(56)은 넣지 않음)
 
 /** append/replaceChildren 은 null·false 를 글자로 넣으므로, 빈 값을 걸러서 넣어요 */
 const only = (a) => a.flat().filter((x) => x != null && x !== false && x !== "");
