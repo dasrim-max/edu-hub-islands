@@ -612,3 +612,16 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 @media (min-width: 821px) and (orientation: landscape) and (max-height: 760px) {
   .isl-stu__panel:has(.isl-stu__q.is-long .ss-fig) > .isl-stu__tip { display: none; }
 }
+/* 그림 + 짧은 보기(가·나·다·라) 문제: 보기 단추는 오른쪽에 세로로 좁게, 그림 칸을 넓고 크게(보기 모양이 그림 안에 있어 작으면 안 보임) */
+@media (min-width: 961px) {
+  .isl-turn__play:has(.is-now .ss-fig):has(.ss-ans__choices:not(.ss-ans__choices--list)) { grid-template-columns: minmax(0, 1fr) minmax(112px, 0.28fr); }
+  .isl-turn__play:has(.is-now .ss-fig) .ss-ans__choices:not(.ss-ans__choices--list) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .isl-turn__play:has(.is-now .ss-fig) .ss-ans__choice { min-height: 56px; }
+  .isl-turn__play:has(.ss-ans__choices:not(.ss-ans__choices--list)) .isl-turn__q.is-now .ss-fig { max-height: clamp(130px, 32vh, 260px); }
+}
+@media (min-width: 821px) and (orientation: landscape) {
+  .isl-stu__panel:has(.isl-stu__q .ss-fig):has(.ss-ans__choices:not(.ss-ans__choices--list)) { grid-template-columns: minmax(0, 1fr) minmax(112px, 0.28fr); }
+  .isl-stu__panel:has(.isl-stu__q .ss-fig) .ss-ans__choices:not(.ss-ans__choices--list) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .isl-stu__panel:has(.isl-stu__q .ss-fig) .ss-ans__choice { min-height: 56px; }
+  .isl-stu__panel:has(.ss-ans__choices:not(.ss-ans__choices--list)) .isl-stu__q .ss-fig { max-height: clamp(130px, 32vh, 260px); }
+}
