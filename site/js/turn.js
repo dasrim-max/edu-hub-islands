@@ -4,7 +4,7 @@
 // guest = 쌤허브 로그인 없이 연 체험판(끝나면 가입 안내). 교사(로그인)는 경기 목록의 "한 대로 차례 경기"로 들어와요.
 // 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
 import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } from "./common.js";
-import { isRight, normPack, packLabel } from "/shared/quiz.js";
+import { isRight, normPack, packLabel, questionText } from "/shared/quiz.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
@@ -71,7 +71,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
         seed: g.seed, pts: ptsEl.dataset.text || "", title: targetTitle.textContent, tip: targetTip.textContent,
         rival: rivalEl.hidden ? "" : rivalEl.textContent, meter: meter.hidden ? null : [meter.value, meter.max],
         bag: [...bagEl.querySelectorAll("button")].map((b) => [b.textContent, b.classList.contains("is-on")]),
-        qs: queue.map((q) => q.t), typed, fb: feedback.textContent, tone,
+        qs: queue.map((q) => questionText(q)), typed, fb: feedback.textContent, tone,
       });
     }, 150);
   }
@@ -309,12 +309,14 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   }
 
   // ── 문제 ──
+  // 문장·빈칸 문제(5~6학년)는 길어서 글자를 줄이고 줄바꿈
+  const qtEl = (t) => h("span", { class: `isl-turn__qt${t.length > 18 ? " is-long" : ""}`, text: t });
   function showQueue() {
     fill(qList, queue.map((q, i) => h("li", { class: `isl-turn__q${i === 0 ? " is-now" : ""}` },
-      h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), h("span", { class: "isl-turn__qt", text: `${q.t} = ?` }))));
+      h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), qtEl(questionText(q)))));
     pushPanel();
   }
-  function press(k) { if (phase === "play" && typed.length < 3) { typed += k; showTyped(); } }
+  function press(k) { if (phase === "play" && typed.length < 9) { typed += k; showTyped(); } }
   function showTyped() { ansEl.textContent = typed || " "; pushPanel(); }
 
   function submit() {
@@ -329,7 +331,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     showQueue();
     const itemName = (id) => ITEMS.find((x) => x.id === id)?.name || "";
     if (r.found) say(`유리병 편지를 열었어요! ${itemName(r.found)} 아이템을 얻었어요`, "win");
-    else if (!r.right) say(`아까워요. ${q.t} = ${q.a}`, "miss");
+    else if (!r.right) say(`아까워요. 정답은 ${q.a}`, "miss");
     else if (!r.applied) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
     else if (r.done) {
       say({ fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발이 높이 올라갔어요!" }[r.kind] || "정답이에요!", "win");

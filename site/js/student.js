@@ -10,6 +10,7 @@ import { ITEMS, ITEM_READY } from "./turn-core.js";
 import { startPolling } from "./poll.js";
 import { errorBox, loadingBox } from "/shared/dialog.js";
 import * as hubUtil from "/shared/util.js";
+import { questionText } from "/shared/quiz.js";
 
 const POLL_MS = 2000;
 const labelFor = (s, me) => (typeof hubUtil.labelFor === "function" && s ? hubUtil.labelFor(s, me) : "");
@@ -23,6 +24,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   let offset = 0;           // 서버 시계 - 이 기기 시계
   let picked = -1;          // 고른 칸
   let typed = "";           // 누른 숫자
+  const ANS_MAX = 9;         // 답 자리 수(공통 isRight 와 같은 9자리)
   let busy = false;         // 답 보내는 중
   let actions = null;       // 칸마다 할 수 있는 일
   let screen = "";          // lobby | game | ended | error
@@ -55,7 +57,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   const note = h("p", { class: "isl-stu__note", role: "status", hidden: true, text: "인터넷이 잠깐 끊겼어요. 다시 연결하는 중이에요…" });
 
   function keyBtn(k) { return h("button", { class: "isl-key", type: "button", text: k, onclick: () => press(k) }); }
-  function press(k) { if (typed.length < 3) { typed += k; showTyped(); } }
+  function press(k) { if (typed.length < ANS_MAX) { typed += k; showTyped(); } }
   function showTyped() { ansEl.textContent = typed || " "; }
   document.addEventListener("keydown", onKeyDown);
   function onKeyDown(e) {
@@ -108,7 +110,8 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     const mine = (s.ranking || []).find((r) => r.team === myTeam());
     const scoreText = mine ? `${mine.rank}위 · ${mine.score}점` : "";
     if (scoreEl.dataset.text !== scoreText) { scoreEl.dataset.text = scoreText; fill(scoreEl, ...(mine ? [stat("trophy", `${mine.rank}위`), stat("coin", `${mine.score}점`)] : [])); }
-    qEl.textContent = s.question ? `${s.question.t} = ?` : "";
+    qEl.textContent = s.question ? questionText(s.question) : "";
+    qEl.classList.toggle("is-long", qEl.textContent.length > 18);
     updateClock();
     redraw();
     drawBag();

@@ -15,14 +15,14 @@ test("화면 쪽 규칙 파일과 서버 사본이 같다", () => {
   }
 });
 
-test("문제(공통 모듈): 옛 섬피스 꾸러미도 읽고, 모든 차시에서 숫자 답이 나온다", () => {
+test("문제(공통 모듈): 옛 섬피스 꾸러미도 읽고, 모든 차시(1~2·5~6학년)에서 9자리 안의 숫자 답이 나온다", () => {
   const rnd = R.rng(11);
   assert.deepEqual(P.normPack({ ops: ["add", "sub"], levels: [1, 2] }), { v: 2, kinds: ["add.le9", "add.make10", "add.1d.carry", "sub.le9", "sub.from10", "sub.teen.borrow"] });
   const all = Object.keys(P.LESSON).filter((id) => P.LESSON[id].lesson.kinds.length);
   assert.ok(all.length > 10);
   for (const id of all) for (let i = 0; i < 200; i++) {
     const q = P.makeQuestion({ v: 2, lessons: [id] }, rnd);
-    assert.ok(Number.isInteger(q.a) && q.a >= 0 && q.a <= 9999 && typeof q.t === "string" && q.k, `${id} ${q.t}`);
+    assert.ok(Number.isInteger(q.a) && q.a >= 0 && q.a <= 999999999 && typeof q.t === "string" && q.k && P.isRight(q, String(q.a)), `${id} ${q.t}`);
   }
 });
 

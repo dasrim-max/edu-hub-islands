@@ -515,3 +515,9 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
   .isl-app .isl-turn__left .isl-turn__go { min-height: 42px; font-size: 17px; }
   .isl-turn__form.isl-home__panel > .isl-turn__pair, .isl-turn__form.isl-home__panel > .isl-field { padding-bottom: 4px; }
 }
+
+/* 문장·빈칸 문제(5~6학년, 2026-12-18): 긴 문구는 줄바꿈하고 글자를 줄임(학생 화면 20px 이상 유지) */
+.isl-turn__qt { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.isl-turn__qt.is-long { font-size: 20px; line-height: 1.3; }
+.isl-turn__q.is-now .isl-turn__qt.is-long, .isl-stu__q.is-long { font-size: 26px; line-height: 1.3; padding-left: 10px; padding-right: 10px; overflow-wrap: anywhere; }
+.isl-turn__q:not(.is-now) .isl-turn__qt.is-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-height: 2.6em; }

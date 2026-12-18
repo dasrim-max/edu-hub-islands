@@ -14,7 +14,7 @@
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
 import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
-import { isRight, makeQuestion, normPack } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
+import { isRight, makeQuestion, normPack, questionText } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
 const ACTIONS = ["matches", "state", "answer", "item"];
@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
     (pls ?? []).forEach((p: Any) => { counts[p.team] = (counts[p.team] ?? 0) + 1; });
     const myRow = ((teams ?? []) as Any[]).find((t) => t.idx === team);
     return { ...base, me: meInfo, mult: isClass ? classMult(counts, team) : 1,
-      boxes: boxesLeft(placeBoxes(mp, teamCount), tiles), bag: bagOf(myRow), fx: fxLeft(myRow), question: st === "running" && player.q ? { n: player.qn, t: player.q.t } : null,
+      boxes: boxesLeft(placeBoxes(mp, teamCount), tiles), bag: bagOf(myRow), fx: fxLeft(myRow), question: st === "running" && player.q ? { n: player.qn, t: player.q.t, s: questionText(player.q) } : null,
       map: b.have_map ? undefined : mp, tiles: viewFor(tiles, team, now()), homes: (teams ?? []).map((t: Any) => t.home), ranking: list };
   }
 
@@ -209,7 +209,7 @@ Deno.serve(async (req: Request) => {
   if (status() !== "running") return json(req, await state({ result: { late: true } }));
   await ensureQuestion();
   if (!Number.isInteger(b.qn) || b.qn !== player.qn || !player.q) return json(req, await state({ result: { stale: true } }));
-  const answerText = String(b.answer ?? "").slice(0, 6);
+  const answerText = String(b.answer ?? "").slice(0, 12);
   const right = isRight(player.q, answerText);
   const next = makeQuestion(normPack(match.pack));
   const upd = {
