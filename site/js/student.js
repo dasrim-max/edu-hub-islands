@@ -10,7 +10,8 @@ import { ITEMS, ITEM_READY } from "./turn-core.js";
 import { startPolling } from "./poll.js";
 import { errorBox, loadingBox } from "/shared/dialog.js";
 import * as hubUtil from "/shared/util.js";
-import { questionText } from "/shared/quiz.js";
+import { plainText, questionText } from "/shared/quiz.js";
+import { renderQuestion, mountAnswer } from "/shared/quiz-answer.js";
 
 const POLL_MS = 2000;
 const labelFor = (s, me) => (typeof hubUtil.labelFor === "function" && s ? hubUtil.labelFor(s, me) : "");
@@ -23,8 +24,8 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   let map = null;           // 판 모양(처음 한 번)
   let offset = 0;           // 서버 시계 - 이 기기 시계
   let picked = -1;          // 고른 칸
-  let typed = "";           // 누른 숫자
-  const ANS_MAX = 9;         // 답 자리 수(공통 isRight 와 같은 9자리)
+  let box = null;           // 답 입력칸(공통 mountAnswer: 정수·소수·분수·두 칸)
+  let boxKey = "";          // 입력칸을 만든 문제(번호·형식)
   let busy = false;         // 답 보내는 중
   let actions = null;       // 칸마다 할 수 있는 일
   let screen = "";          // lobby | game | ended | error
@@ -44,27 +45,21 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   const targetTip = h("p", { class: "isl-stu__tip" });
   const meter = h("progress", { class: "isl-stu__meter", max: 1, value: 0 });
   const qEl = h("p", { class: "isl-stu__q", "aria-live": "polite" });
-  const ansEl = h("output", { class: "isl-stu__ans", "aria-label": "내 답" });
+  const ansHost = h("div", { class: "isl-stu__anshost" });   // 공통 답 입력칸 + 화면 숫자판
   const feedback = h("p", { class: "isl-stu__fb", role: "status", "aria-live": "polite" });
-  const keys = h("div", { class: "isl-stu__keys" },
-    ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => keyBtn(k)),
-    h("button", { class: "isl-key isl-key--del", type: "button", text: "지우기", onclick: () => { typed = typed.slice(0, -1); showTyped(); } }),
-    keyBtn("0"),
-    h("button", { class: "isl-key isl-key--ok", type: "button", text: "확인", onclick: () => submit() }));
   const bagEl = h("div", { class: "isl-stu__bag", role: "group", "aria-label": "아이템 가방" });   // 유리병 편지에서 얻은 아이템
-  const panel = h("section", { class: "isl-stu__panel", "aria-label": "문제" }, bagEl, targetTitle, targetTip, meter, qEl, ansEl, keys, feedback);
+  const panel = h("section", { class: "isl-stu__panel", "aria-label": "문제" }, bagEl, targetTitle, targetTip, meter, qEl, ansHost, feedback);
   const game = h("div", { class: "isl-stu__game" }, bar, h("div", { class: "isl-stu__main" }, mapHost, panel));
   const note = h("p", { class: "isl-stu__note", role: "status", hidden: true, text: "인터넷이 잠깐 끊겼어요. 다시 연결하는 중이에요…" });
 
-  function keyBtn(k) { return h("button", { class: "isl-key", type: "button", text: k, onclick: () => press(k) }); }
-  function press(k) { if (typed.length < ANS_MAX) { typed += k; showTyped(); } }
-  function showTyped() { ansEl.textContent = typed || " "; }
-  document.addEventListener("keydown", onKeyDown);
-  function onKeyDown(e) {
-    if (screen !== "game" || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); }
-    else if (e.key === "Backspace") { e.preventDefault(); typed = typed.slice(0, -1); showTyped(); }
-    else if (e.key === "Enter" && !e.target.closest?.(".isl-cell")) { e.preventDefault(); submit(); }
+  /** 문제가 바뀌면 그 형식(정수·소수·분수·두 칸)에 맞는 입력칸을 새로 만든다. 숫자·⌫·Enter 글자판도 공통 입력칸이 받는다 */
+  function showAnswerBox(q) {
+    const key = q ? `${q.n}|${q.f || "int"}` : "";
+    if (key === boxKey) return;
+    boxKey = key;
+    box?.destroy();
+    box = q ? mountAnswer({ root: ansHost, q, onSubmit: (value) => submit(value) }) : null;
+    if (!q) ansHost.replaceChildren();
   }
 
   const now = () => Date.now() + offset;
@@ -105,13 +100,13 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       fill(root, game, note);
       fill(chip, h("span", { class: `isl-stu__dot ${teamClass(myTeam())}`, "aria-hidden": "true" }), h("span", { text: teamText() }));
       if (!tick) tick = setInterval(updateClock, 1000);
-      showTyped();
     }
     const mine = (s.ranking || []).find((r) => r.team === myTeam());
     const scoreText = mine ? `${mine.rank}위 · ${mine.score}점` : "";
     if (scoreEl.dataset.text !== scoreText) { scoreEl.dataset.text = scoreText; fill(scoreEl, ...(mine ? [stat("trophy", `${mine.rank}위`), stat("coin", `${mine.score}점`)] : [])); }
-    qEl.textContent = s.question ? questionText(s.question) : "";
-    qEl.classList.toggle("is-long", qEl.textContent.length > 18);
+    if (s.question) renderQuestion(qEl, s.question); else qEl.replaceChildren();   // 분수 [3/4] 는 쌓은 분수로
+    qEl.classList.toggle("is-long", plainText(s.question ? (s.question.s || questionText(s.question)) : "").length > 18);
+    showAnswerBox(s.question);
     updateClock();
     redraw();
     drawBag();
@@ -163,7 +158,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   function showTarget() {
     const act = picked >= 0 ? actions?.[picked] : null;
     const can = !!act && act.kind !== "none";
-    keys.querySelectorAll("button").forEach((b) => { b.disabled = busy || !can || !last?.question; });
+    box?.setDisabled(busy || !can || !last?.question);   // 칸을 고르기 전에는 답을 못 넣어요
     if (aiming) { targetTitle.textContent = "망원경: 보고 싶은 먼 곳을 눌러요"; targetTip.textContent = "누른 곳과 그 둘레의 안개가 걷혀요"; meter.hidden = true; return; }
     if (!act) {
       targetTitle.textContent = "지도에서 갈 곳을 눌러요";
@@ -208,18 +203,15 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     feedbackTimer = setTimeout(() => { feedback.textContent = ""; feedback.className = "isl-stu__fb"; }, 2600);
   }
 
-  async function submit() {
+  async function submit(value) {
     if (busy || screen !== "game") return;
     const act = picked >= 0 ? actions?.[picked] : null;
     if (!act || act.kind === "none") { say("먼저 지도에서 점선 칸을 눌러요."); return; }
-    if (!typed) { say("숫자를 눌러 답을 써요."); return; }
     busy = true;
     showTarget();
-    const sent = typed;
     try {
-      const s = await api.answer(last.question.n, sent, picked);
-      typed = "";
-      showTyped();
+      const s = await api.answer(last.question.n, value, picked);
+      box?.clear();
       const r = s.result || {};
       const kind = r.kind;
       apply(s);
@@ -285,5 +277,5 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
       else note.hidden = false;
     },
   });
-  return { stop: () => { poll?.stop(); clearInterval(tick); document.removeEventListener("keydown", onKeyDown); } };
+  return { stop: () => { poll?.stop(); clearInterval(tick); box?.destroy(); } };
 }

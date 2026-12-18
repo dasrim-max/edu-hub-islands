@@ -4,9 +4,10 @@
 // guest = 쌤허브 로그인 없이 연 체험판(끝나면 가입 안내). 교사(로그인)는 경기 목록의 "한 대로 차례 경기"로 들어와요.
 // 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
 import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME, QUIZ_GRADES } from "./common.js";
-import { isRight, normPack, packLabel, questionText } from "/shared/quiz.js";
+import { isRight, normPack, packLabel, plainText, questionText } from "/shared/quiz.js";
+import { renderQuestion, mountAnswer } from "/shared/quiz-answer.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
-import { tileName, VORTEX, LAND } from "./rules.js";
+import { answerText, tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
@@ -26,7 +27,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   let g = null;            // 경기 상태(turn-core)
   let queue = [];          // 보이는 문제들
   let picked = -1;         // 고른 칸
-  let typed = "";
+  let box = null, boxQ = null;   // 지금 문제의 답 입력칸(공통 mountAnswer: 정수·소수·분수·두 칸)
   let phase = "";          // setup | ready | play | paused | end
   let tickTimer = null, lastTick = 0, fbTimer = null, actions = null;
   const tn = (t) => teamName(g?.cfg.names, t);   // "햇살 모둠"
@@ -71,7 +72,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
         seed: g.seed, pts: ptsEl.dataset.text || "", title: targetTitle.textContent, tip: targetTip.textContent,
         rival: rivalEl.hidden ? "" : rivalEl.textContent, meter: meter.hidden ? null : [meter.value, meter.max],
         bag: [...bagEl.querySelectorAll("button")].map((b) => [b.textContent, b.classList.contains("is-on")]),
-        qs: queue.map((q) => questionText(q)), typed, fb: feedback.textContent, tone,
+        qs: queue.map((q) => q.s || questionText(q)), typed: typedText(), fb: feedback.textContent, tone,
       });
     }, 150);
   }
@@ -216,21 +217,15 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   const targetTip = h("p", { class: "isl-stu__tip" });
   const meter = h("progress", { class: "isl-stu__meter", max: 1, value: 0 });
   const qList = h("ol", { class: "isl-turn__qs", "aria-label": "문제" });
-  const ansEl = h("output", { class: "isl-stu__ans", "aria-label": "답" });
+  const ansHost = h("div", { class: "isl-stu__anshost", onclick: () => setTimeout(pushPanel) });   // 공통 답 입력칸 + 화면 숫자판
   const feedback = h("p", { class: "isl-stu__fb", role: "status", "aria-live": "polite" });
-  const keyBtn = (k) => h("button", { class: "isl-key", type: "button", text: k, onclick: () => press(k) });
-  const keys = h("div", { class: "isl-stu__keys" },
-    ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(keyBtn),
-    h("button", { class: "isl-key isl-key--del", type: "button", text: "지우기", onclick: () => { typed = typed.slice(0, -1); showTyped(); } }),
-    keyBtn("0"),
-    h("button", { class: "isl-key isl-key--ok", type: "button", text: "확인", onclick: () => submit() }));
   const playPanel = h("div", { class: "isl-turn__play" },
-    h("div", { class: "isl-turn__teamrow" }, teamEl, timeEl), ptsEl, bagEl, targetTitle, targetTip, rivalEl, meter, qList, ansEl, keys, feedback);
+    h("div", { class: "isl-turn__teamrow" }, teamEl, timeEl), ptsEl, bagEl, targetTitle, targetTip, rivalEl, meter, qList, ansHost, feedback);
 
   function start(game) {
     g = game;
     quitBtn.hidden = false;
-    picked = -1; typed = ""; queue = [];
+    picked = -1; queue = [];
     save();
     fill(root, h("header", { class: "isl-head" }, top), wrap);
     if (code) roundEl.before(linkEl);   // 경기 중에도 연결 상태가 보이게
@@ -244,7 +239,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function ready() {
     phase = "ready";
     stopClock();
-    picked = -1; typed = ""; aiming = false;
+    picked = -1; aiming = false;
     const team = teamOf(g);
     onTitle(`${tn(team)} 차례`);
     pauseBtn.hidden = true;
@@ -272,7 +267,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     fill(side, playPanel);
     ptsEl.after(bagEl);   // 준비 화면에 있던 가방을 경기 패널로
     say("");
-    showTyped(); showQueue(); redraw(); startClock();
+    showQueue(); redraw(); startClock();
   }
 
   function togglePause() {
@@ -311,28 +306,43 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
 
   // ── 문제 ──
   // 문장·빈칸 문제(5~6학년)는 길어서 글자를 줄이고 줄바꿈
-  const qtEl = (t) => h("span", { class: `isl-turn__qt${t.length > 18 ? " is-long" : ""}`, text: t });
+  const qtEl = (q) => { const s = q.s || questionText(q); return renderQuestion(h("span", { class: `isl-turn__qt${plainText(s).length > 18 ? " is-long" : ""}` }), { ...q, s }); };
   function showQueue() {
     fill(qList, queue.map((q, i) => h("li", { class: `isl-turn__q${i === 0 ? " is-now" : ""}` },
-      h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), qtEl(questionText(q)))));
+      h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), qtEl(q))));
+    showAnswerBox();
     pushPanel();
   }
-  function press(k) { if (phase === "play" && typed.length < 9) { typed += k; showTyped(); } }
-  function showTyped() { ansEl.textContent = typed || " "; pushPanel(); }
+  /** 지금 문제가 바뀌면 그 형식에 맞는 입력칸을 새로 만든다(숫자·⌫·Enter·Tab 글자판도 공통 입력칸이 받음) */
+  function showAnswerBox() {
+    const q = queue[0] || null;
+    if (q === boxQ && box) return;
+    boxQ = q;
+    box?.destroy();
+    box = q ? mountAnswer({ root: ansHost, q, onSubmit: (value) => submit(value) }) : null;
+    const act = picked >= 0 ? actions?.[picked] : null;
+    box?.setDisabled(!(act && act.kind !== "none" && phase === "play"));
+  }
+  /** 선생님 PC 에 보낼 "쓰는 답" 글자 */
+  function typedText() {
+    const v = box?.value();
+    if (v == null) return "";
+    if (Array.isArray(v)) return v.some(Boolean) ? `${v[0] || "□"}${boxQ?.u?.[0] || ""} ${v[1] || "□"}${boxQ?.u?.[1] || ""}` : "";
+    if (typeof v === "object") return v.n || v.d ? `${v.w ? `${v.w} ` : ""}${v.n || "□"}/${v.d || "□"}` : v.w || "";
+    return String(v);
+  }
 
-  function submit() {
+  function submit(value) {
     if (phase !== "play") return;
     const act = picked >= 0 ? actions?.[picked] : null;
     if (!act || act.kind === "none") { say("먼저 지도에서 점선 칸을 눌러요."); return; }
-    if (!typed) { say("숫자를 눌러 답을 써요."); return; }
     const q = queue.shift();
-    const r = answer(g, picked, isRight(q, typed));
-    typed = ""; showTyped();
+    const r = answer(g, picked, isRight(q, value));
     queue = fillQueue(queue, g.cfg.pack);
     showQueue();
     const itemName = (id) => ITEMS.find((x) => x.id === id)?.name || "";
     if (r.found) say(`유리병 편지를 열었어요! ${itemName(r.found)} 아이템을 얻었어요`, "win");
-    else if (!r.right) say(`아까워요. 정답은 ${q.a}`, "miss");
+    else if (!r.right) say(`아까워요. 정답은 ${answerText(q)}`, "miss");
     else if (!r.applied) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
     else if (r.done) {
       say({ fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발이 높이 올라갔어요!" }[r.kind] || "정답이에요!", "win");
@@ -400,7 +410,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function showTarget() {
     const act = picked >= 0 ? actions?.[picked] : null;
     const can = !!act && act.kind !== "none" && phase === "play";
-    keys.querySelectorAll("button").forEach((b) => { b.disabled = !can; });
+    box?.setDisabled(!can);   // 칸을 고르기 전·멈춤 중에는 답을 못 넣어요
     if (aiming) { targetTitle.textContent = "망원경: 보고 싶은 먼 곳을 눌러요"; targetTip.textContent = "누른 곳과 그 둘레의 안개가 걷혀요"; meter.hidden = true; rivalEl.hidden = true; return; }
     const team = teamOf(g);
     const rv = picked >= 0 && act && g.map.k[picked] === LAND && act.kind !== "fog"
@@ -460,13 +470,10 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   function save() { if (g && !isOver(g)) store.set(SAVE_KEY, g); }
 
   function onKeyDown(e) {
-    if (phase !== "play" || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); }
-    else if (e.key === "Backspace") { e.preventDefault(); typed = typed.slice(0, -1); showTyped(); }
-    else if (e.key === "Enter" && !e.target.closest?.(".isl-cell, button")) { e.preventDefault(); submit(); }
+    if (phase === "play") setTimeout(pushPanel);   // 글자판 입력은 공통 입력칸이 받고, 여기서는 선생님 PC 로 보내기만
   }
 
-  function destroy() { stopClock(); clearTimeout(panelTimer); document.removeEventListener("keydown", onKeyDown); relay?.close(); }
+  function destroy() { stopClock(); clearTimeout(panelTimer); box?.destroy(); document.removeEventListener("keydown", onKeyDown); relay?.close(); }
 
   if (qr && !link) watch(); else setup();
   return { destroy };

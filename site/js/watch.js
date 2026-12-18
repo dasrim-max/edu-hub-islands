@@ -8,7 +8,8 @@ import { validGame, teamOf, roundOf, standings } from "./turn-core.js";
 import { newCode, openRelay } from "./relay.js";
 import { qrSvg } from "/shared/invite.js";
 import { openModal } from "/shared/dialog.js";
-import { questionText } from "/shared/quiz.js";
+import { plainText, questionText } from "/shared/quiz.js";
+import { renderQuestion } from "/shared/quiz-answer.js";
 
 const ZOOM = 1.3;
 /** 받은 글자: 문자열만, 길이 제한 */
@@ -111,8 +112,8 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
       str(p.rival) ? h("p", { class: "isl-stu__tip isl-turn__rival", text: str(p.rival, 120) }) : null,
       m ? h("progress", { class: "isl-stu__meter", max: Math.max(1, m[1]), value: Math.max(0, m[0]) }) : null,
       h("ol", { class: "isl-turn__qs", "aria-label": "문제" }, ...qs.map((t, i) => h("li", { class: `isl-turn__q${i === 0 ? " is-now" : ""}` },
-        h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), ((s) => h("span", { class: `isl-turn__qt${s.length > 18 ? " is-long" : ""}`, text: s }))(questionText({ t: str(t, 80) }))))),
-      h("output", { class: "isl-stu__ans", "aria-label": "답", text: str(p.typed, 9) || " " }),
+        h("span", { class: "isl-turn__qn", text: i === 0 ? "지금" : `${i + 1}` }), ((s) => renderQuestion(h("span", { class: `isl-turn__qt${plainText(s).length > 18 ? " is-long" : ""}` }), { s }))(questionText({ t: str(t, 120) }))))),
+      h("output", { class: "isl-stu__ans", "aria-label": "답", text: str(p.typed, 30) || " " }),
       h("p", { class: `isl-stu__fb${tone ? ` isl-stu__fb--${tone}` : ""}`, text: str(p.fb, 120) }));
   }
   function tickTime() {

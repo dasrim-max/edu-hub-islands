@@ -290,3 +290,33 @@ export function tileName(map, idx) {
   if (isl.size === 1) return isl.name;
   return `${isl.name} ${map.h[idx] >= 3 ? "산꼭대기" : map.h[idx] === 2 ? "언덕" : "바닷가"}`;
 }
+
+/** 틀렸을 때 보여 줄 정답 글자(공통 문제 q 의 형식 f 를 따름): 정수 "15", 소수 "2.4", 분수 "2 5/12"(대분수 문제·1보다 큰 분수) 또는 "5/12", 두 칸 "4시간 15분" */
+export function answerText(q) {
+  if (!q) return "";
+  if (q.f === "frac") {
+    const [n, d] = Array.isArray(q.a) ? q.a : [0, 1];
+    if (!d) return "";
+    const w = Math.floor(n / d), r = n % d;
+    if (!r) return String(w);
+    return w ? `${w} ${r}/${d}` : `${r}/${d}`;
+  }
+  if (q.f === "two") { const a = Array.isArray(q.a) ? q.a : [], u = Array.isArray(q.u) ? q.u : ["", ""]; return `${a[0] ?? ""}${u[0] || ""} ${a[1] ?? ""}${u[1] || ""}`.trim(); }
+  return String(q.a ?? "");
+}
+
+/** 학생에게 보낼 문제(정답 a 는 빼고 글자·답 형식만) */
+export function publicQuestion(q, n) {
+  if (!q) return null;
+  const out = { n, t: q.t, s: q.s };
+  for (const k of ["f", "u", "lowest", "mixed"]) if (q[k] !== undefined) out[k] = q[k];
+  return out;
+}
+
+/** 학생이 보낸 답을 채점할 모양으로 다듬기(글자 길이 제한): 글자 · 분수 { w, n, d } · 두 칸 [앞, 뒤] */
+export function cleanAnswer(v) {
+  const s = (x) => String(x ?? "").slice(0, 12);
+  if (Array.isArray(v)) return v.slice(0, 2).map(s);
+  if (v && typeof v === "object") return { w: s(v.w), n: s(v.n), d: s(v.d) };
+  return String(v ?? "").slice(0, 20);
+}

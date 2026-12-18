@@ -15,14 +15,21 @@ test("화면 쪽 규칙 파일과 서버 사본이 같다", () => {
   }
 });
 
-test("문제(공통 모듈): 옛 섬피스 꾸러미도 읽고, 모든 차시(1~2·5~6학년)에서 9자리 안의 숫자 답이 나온다", () => {
+test("문제(공통 모듈): 옛 섬피스 꾸러미도 읽고, 모든 차시에서 정답(정수·소수·분수·두 칸)을 학생 입력 모양으로 내면 맞고, 학생에게는 정답을 보내지 않는다", () => {
   const rnd = R.rng(11);
   assert.deepEqual(P.normPack({ ops: ["add", "sub"], levels: [1, 2] }), { v: 2, kinds: ["add.le9", "add.make10", "add.1d.carry", "sub.le9", "sub.from10", "sub.teen.borrow"] });
   const all = Object.keys(P.LESSON).filter((id) => P.LESSON[id].lesson.kinds.length);
   assert.ok(all.length > 10);
   for (const id of all) for (let i = 0; i < 200; i++) {
     const q = P.makeQuestion({ v: 2, lessons: [id] }, rnd);
-    assert.ok(Number.isInteger(q.a) && q.a >= 0 && q.a <= 999999999 && typeof q.t === "string" && q.k && P.isRight(q, String(q.a)), `${id} ${q.t}`);
+    // 학생이 낼 모양(입력칸 값)으로 정답을 만들어 채점: 정수·소수 글자, 분수 { w, n, d }(대분수 꼴), 두 칸 [앞, 뒤]
+    const txt = R.answerText(q);
+    const fr = q.f === "frac" ? txt.match(/^(?:(\d+) )?(\d+)\/(\d+)$/) : null;
+    const input = q.f === "frac" ? (fr ? { w: fr[1] || "", n: fr[2], d: fr[3] } : { w: txt, n: "", d: "" })
+      : q.f === "two" ? q.a.map(String) : String(q.a);
+    assert.ok(typeof q.t === "string" && q.k && txt && P.isRight(q, R.cleanAnswer(input)), `${id} ${q.t} → ${txt}`);
+    const pub = R.publicQuestion(q, 3);
+    assert.ok(!("a" in pub) && pub.n === 3 && pub.s === q.s && pub.f === q.f, `${id} 학생에게 정답을 보내지 않음`);
   }
 });
 
