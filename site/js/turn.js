@@ -115,7 +115,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     function pickQuiz() {
       let next = pack;
       const box = h("div", { class: "isl-turn__quiz" });
-      mountQuizPicker({ root: box, grades: QUIZ_GRADES, value: pack, onChange: (p) => { next = p; okQ.disabled = !p; } });
+      mountQuizPicker({ root: box, grades: QUIZ_GRADES, oneGrade: true, value: pack, onChange: (p) => { next = p; okQ.disabled = !p; } });
       const okQ = h("button", { class: "ss-btn ss-btn--main", type: "button", text: "이 범위로", disabled: !next,
         onclick: () => { pack = next; showSum(); startBtn.disabled = !pack; m.close(); } });
       const m = openModal({ title: "문제 범위 고르기", body: [box], foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), okQ], wide: true });
@@ -132,6 +132,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const err = h("div", { class: "isl-formerr" });
     const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: () => {
       if (!pack) { fill(err, errorBox("문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
+      if (!normPack(pack, { oneGrade: true })) { fill(err, errorBox("문제 범위는 한 학년(한 교과서)에서만 골라 주세요.")); return; }
       cfg = normTurnCfg({ ...cfg, pack, names: fillNames(names, cfg.groups) });
       store.set(CFG_KEY, cfg);
       start(newGame(cfg));

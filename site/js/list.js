@@ -59,7 +59,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   const err = h("div", { class: "isl-formerr" });
   const okBtn = h("button", { class: "ss-btn ss-btn--main isl-home__make", type: "button", text: "경기 만들기", onclick: () => create() });
   const classHint = h("p", { class: "isl-hint", text: "반별 경기는 쌤허브에 소속 학교를 등록한 선생님만 열 수 있어요. 만든 뒤 학년 코드를 같은 학교 선생님께 알려 주세요." });
-  const picker = mountQuizPicker({ root: quizBox, grades: QUIZ_GRADES, value: pack, onChange: (p) => { pack = p; okBtn.disabled = !p; } });
+  const picker = mountQuizPicker({ root: quizBox, grades: QUIZ_GRADES, oneGrade: true, value: pack, onChange: (p) => { pack = p; okBtn.disabled = !p; } });
   okBtn.disabled = !pack;
   function sync() { groupRow.hidden = mode === "solo" || mode === "class"; classHint.hidden = mode !== "class"; modeHint.textContent = modeOf(mode).hint; }
   sync();
@@ -129,8 +129,8 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   /** 경기 만들기: 열린 경기는 하나만. 만든 경기는 가운데에(시작은 거기서) */
   async function create() {
     fill(err);
-    const p = normPack(picker.get());
-    if (!p) { fill(err, errorBox("문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
+    const p = normPack(picker.get(), { oneGrade: true });   // 한 학년(한 교과서)만 — 선생님 결정 2026-12-18
+    if (!p) { fill(err, errorBox(picker.get() ? "문제 범위는 한 학년(한 교과서)에서만 골라 주세요." : "문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
     if (ownTime) {
       const n = Number(ownInput.value);
       if (!okMinutes(n)) { fill(err, errorBox(`경기 시간은 ${MIN_MINUTES}분에서 ${MAX_MINUTES}분 사이로 넣어 주세요.`)); ownInput.focus(); return; }
