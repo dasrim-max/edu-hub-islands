@@ -12,7 +12,8 @@ const POLL_MS = 2000;
 const SOLO_SPARE = 4;   // 개인 경기: 늦게 오는 학생 몫의 항구
 
 export async function mountMatch({ root, api, matchId, nameOf = null, onBack, onInvite, onNew, onTitle = () => {} }) {
-  const who = (s) => (s ? String(nameOf ? nameOf(s) : `${s.number}번 · ${s.nickname || ""}`) : "이름 없음");
+  // 별명으로 입장한 학생(번호 없음, 1시간 뒤 지워짐)은 별명만
+  const who = (s) => (s ? String(nameOf ? nameOf(s) : s.number == null ? s.nickname || "별명 학생" : `${s.number}번 · ${s.nickname || ""}`) : "이름 없음");
   let match = null, poll = null, tick = null, board = null, view = "";
   let classes = [];   // 반별 경기: 들어온 반 [{ team, label, teacher_id }]
   const isClass = () => match?.mode === "class";
@@ -169,6 +170,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     let students = [];
     try { students = await api.listStudents(); }
     catch (e) { openModal({ title: "모둠 정하기", body: [errorBox(e.message || "학생 명단을 불러오지 못했어요.")] }); return; }
+    students = students.filter((s) => s.number != null && s.grade != null && s.class_no != null);   // 별명으로 입장한 학생(명단 밖)은 모둠 정하기에서 빼요
     if (!students.length) { openModal({ title: "모둠 정하기", body: [emptyBox("학생 명단이 없어요", "쌤허브 학생 명단에 우리 반을 먼저 넣어 주세요.")] }); return; }
     const classes = [...new Map(students.map((s) => [`${s.grade}-${s.class_no}`, s])).keys()];
     const assign = { ...(match.assign || {}) };
@@ -258,7 +260,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     else players.forEach((p) => { correct[p.team] = (correct[p.team] || 0) + p.correct; });
     const rank = ranking(scores(match.map, st, teams.length), correct);
     const nameOfTeam = (t) => (match.mode === "solo" ? who(teams[t]?.student) : tn(t));
-    const shortOf = (t) => (match.mode === "solo" ? (teams[t]?.student ? `${teams[t].student.number}번` : `${t + 1}`) : tn(t));
+    const shortOf = (t) => (match.mode === "solo" ? (teams[t]?.student ? (teams[t].student.number == null ? String(teams[t].student.nickname || t + 1).slice(0, 6) : `${teams[t].student.number}번`) : `${t + 1}`) : tn(t));
     const joined = new Set(players.map((p) => p.team));
     const labels = teams.filter((t) => match.mode !== "solo" || joined.has(t.idx)).map((t) => ({ team: t.idx, text: shortOf(t.idx) }));
     // 진행 중에는 모둠들이 찾아낸 곳만(섬 위치가 TV 로 미리 보이지 않게), 끝나면 바다 전체
