@@ -6,7 +6,7 @@ export const SLUG = "islands";
 export const APP_NAME = "섬피스 바다모험";
 export const VERSION = "1.0";   // 선생님이 정할 때만 올려요. initApp({ appVersion }) 로 넘겨 쌤허브 앱 이름표에 보여요
 export const FN = "islands-student";
-export const QUIZ_GRADES = [1, 2, 5, 6];  // 문제 고르기에 보일 학년(5·6학년은 아이스크림 표가 들어와 2026-12-18 열음. 포털 PR #139 부터 5·6학년 교과서 줄 옆에 "교육과정 성취기준"도 함께 보임)
+export const QUIZ_GRADES = [1, 2, 3, 4, 5, 6];  // 문제 고르기에 보일 학년(2026-12-18: 5·6학년, 이어서 3·4학년도 열음. 3~6학년은 교과서 줄 옆에 "교육과정 성취기준"도 보임)
 
 /** append/replaceChildren 은 null·false 를 글자로 넣으므로, 빈 값을 걸러서 넣어요 */
 const only = (a) => a.flat().filter((x) => x != null && x !== false && x !== "");
