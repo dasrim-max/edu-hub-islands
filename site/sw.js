@@ -14,7 +14,7 @@ const SHELL = [
   ...["main", "common", "turn", "turn-core", "watch", "relay", "board", "rules", "names", "install"].map((f) => `/islands/js/${f}.js`),
   "/shared/ui/js/theme.js", "/shared/ui/js/ui.js",
   ...["tokens", "components", "fonts", "skin-apple", "app-styles", "app-window"].map((f) => `/shared/ui/css/${f}.css`),
-  ...["app", "config", "dialog", "local", "pick", "ui", "util", "design", "quiz", "quiz-kinds", "quiz-kinds-34", "quiz-kinds-56", "quiz-kinds-fd", "quiz-curriculum", "quiz-picker", "quiz-answer"].map((f) => `/shared/${f}.js`),
+  ...["app", "config", "dialog", "local", "pick", "ui", "util", "design", "quiz", "quiz-kinds", "quiz-kinds-34", "quiz-kinds-56", "quiz-kinds-fd", "quiz-curriculum", "quiz-curriculum-2", "quiz-picker", "quiz-answer"].map((f) => `/shared/${f}.js`),
 ];
 const mine = (url) => {
   const u = new URL(url);
