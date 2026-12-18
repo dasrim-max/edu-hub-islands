@@ -3,7 +3,7 @@
 // 문제는 한꺼번에 4개가 보여요: 한 학생이 첫 문제를 누르는 동안 다른 모둠원이 다음 문제를 미리 풀어 둬요.
 // guest = 쌤허브 로그인 없이 연 체험판(끝나면 가입 안내). 교사(로그인)는 경기 목록의 "한 대로 차례 경기"로 들어와요.
 // 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
-import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } from "./common.js";
+import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME, QUIZ_GRADES } from "./common.js";
 import { isRight, normPack, packLabel, questionText } from "/shared/quiz.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { tileName, VORTEX, LAND } from "./rules.js";
@@ -115,7 +115,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     function pickQuiz() {
       let next = pack;
       const box = h("div", { class: "isl-turn__quiz" });
-      mountQuizPicker({ root: box, value: pack, onChange: (p) => { next = p; okQ.disabled = !p; } });
+      mountQuizPicker({ root: box, grades: QUIZ_GRADES, value: pack, onChange: (p) => { next = p; okQ.disabled = !p; } });
       const okQ = h("button", { class: "ss-btn ss-btn--main", type: "button", text: "이 범위로", disabled: !next,
         onclick: () => { pack = next; showSum(); startBtn.disabled = !pack; m.close(); } });
       const m = openModal({ title: "문제 범위 고르기", body: [box], foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), okQ], wide: true });

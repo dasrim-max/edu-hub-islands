@@ -1,6 +1,6 @@
 // 교사 첫 화면(세 칸): 왼쪽 경기 설정, 가운데 만든 경기(이름·시작 단추)와 지난 경기, 오른쪽 바다 그림.
 // 교사마다 열린 경기는 하나만(학생이 "앱 전체"로 들어오면 그 경기로 가요).
-import { h, fill, MODES, MINUTES, MIN_MINUTES, MAX_MINUTES, okMinutes, modeOf, when, friendly, fillNames, teamName } from "./common.js";
+import { h, fill, MODES, MINUTES, MIN_MINUTES, MAX_MINUTES, okMinutes, modeOf, when, friendly, fillNames, teamName, QUIZ_GRADES } from "./common.js";
 import { normPack, packLabel } from "/shared/quiz.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
@@ -59,7 +59,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   const err = h("div", { class: "isl-formerr" });
   const okBtn = h("button", { class: "ss-btn ss-btn--main isl-home__make", type: "button", text: "경기 만들기", onclick: () => create() });
   const classHint = h("p", { class: "isl-hint", text: "반별 경기는 쌤허브에 소속 학교를 등록한 선생님만 열 수 있어요. 만든 뒤 학년 코드를 같은 학교 선생님께 알려 주세요." });
-  const picker = mountQuizPicker({ root: quizBox, value: pack, onChange: (p) => { pack = p; okBtn.disabled = !p; } });
+  const picker = mountQuizPicker({ root: quizBox, grades: QUIZ_GRADES, value: pack, onChange: (p) => { pack = p; okBtn.disabled = !p; } });
   okBtn.disabled = !pack;
   function sync() { groupRow.hidden = mode === "solo" || mode === "class"; classHint.hidden = mode !== "class"; modeHint.textContent = modeOf(mode).hint; }
   sync();
