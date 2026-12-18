@@ -9,7 +9,7 @@ import { renderQuestion, mountAnswer } from "/shared/quiz-answer.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { answerText, tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
-import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
+import { TURN_GROUPS, TURN_SECS, MIN_SEC, MAX_SEC, okSec, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
 import { ask, errorBox, openModal } from "/shared/dialog.js";
 import { openRelay, isCode } from "./relay.js";
@@ -124,6 +124,23 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const quizBox = h("div", { class: "isl-row isl-turn__qrow" }, sumEl,
       h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "문제 범위 고르기", onclick: pickQuiz }));
     showSum();
+    // 차례 시간: 20·30·45·60·90초 단추, 또는 마지막 칸에 직접 넣기(10~180초, 정식판 경기 시간과 같은 방식). 칸에 쓰면 단추 선택이 풀려요
+    let ownSec = !TURN_SECS.includes(cfg.sec);
+    const secInput = h("input", { class: "isl-home__min", type: "number", inputmode: "numeric", min: MIN_SEC, max: MAX_SEC, step: 1,
+      value: ownSec ? cfg.sec : "", placeholder: "직접", "aria-label": `차례 시간 직접 넣기(${MIN_SEC}~${MAX_SEC}초)`,
+      oninput: () => { const n = Number(secInput.value); if (okSec(n)) cfg.sec = n; setOwnSec(secInput.value !== ""); est(); } });
+    const secWrap = h("label", { class: "isl-home__own" }, secInput, h("span", { text: "초" }));
+    const secSeg = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "차례 시간" },
+      TURN_SECS.map((n) => h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-t-sec", value: n, checked: !ownSec && n === cfg.sec,
+        onchange: () => { cfg.sec = n; secInput.value = ""; setOwnSec(false); est(); } }), h("span", { text: `${n}초` }))),
+      secWrap);
+    function setOwnSec(on) {
+      ownSec = on;
+      secWrap.classList.toggle("is-on", on);
+      if (on) secSeg.querySelectorAll("input[type=radio]").forEach((r) => { r.checked = false; });
+      else if (!secSeg.querySelector("input[type=radio]:checked")) { if (!TURN_SECS.includes(cfg.sec)) cfg.sec = 60; secSeg.querySelector(`input[value="${cfg.sec}"]`).checked = true; }
+    }
+    setOwnSec(ownSec);
     const estEl = h("p", { class: "isl-hint" });
     const est = () => { estEl.textContent = cfg.rounds ? `모둠마다 ${cfg.rounds}번씩, 한 번에 ${cfg.sec}초 · 다 하면 약 ${estimateMin(cfg)}분` : `한 번에 ${cfg.sec}초씩 계속 돌아가요 · 선생님이 그만하기를 누르면 끝`; };
     est();
@@ -134,6 +151,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: () => {
       if (!pack) { fill(err, errorBox("문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
       if (!normPack(pack, { oneGrade: true })) { fill(err, errorBox("문제 범위는 한 학년(한 교과서)에서만 골라 주세요.")); return; }
+      if (ownSec && !okSec(Number(secInput.value))) { fill(err, errorBox(`차례 시간은 ${MIN_SEC}~${MAX_SEC}초 사이로 넣어 주세요.`)); secInput.focus(); return; }
       cfg = normTurnCfg({ ...cfg, pack, names: fillNames(names, cfg.groups) });
       store.set(CFG_KEY, cfg);
       start(newGame(cfg));
@@ -172,7 +190,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
         h("fieldset", { class: "isl-field" }, h("legend", { text: `모둠 이름 · ${NAME_MAX}글자까지, 비우면 자동` }), nameBox,
           h("div", { class: "isl-row" }, autoBtn, h("span", { class: "isl-hint", text: "아이들이 정한 이름을 넣어도 돼요. 예) 햇살 → 햇살 모둠" }))),
         h("div", { class: "isl-turn__pair" },
-          h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 번에 푸는 시간" }), seg("차례 시간", TURN_SECS, cfg.sec, (n) => `${n}초`, (n) => { cfg.sec = n; })),
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 번에 푸는 시간" }), secSeg),
           h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => (n ? `${n}번` : "제한 없음"), (n) => { cfg.rounds = n; }))),
         h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 범위 · 학년·단원·차시" }), quizBox),
         err, h("div", { class: "isl-row" }, startBtn, estEl))), hero));

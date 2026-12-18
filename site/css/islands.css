@@ -641,3 +641,6 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 @media (min-width: 961px) and (max-height: 760px) {
   .isl-turn__play:has(.is-now .ss-fig) > .isl-stu__tip:not(.isl-turn__rival) { display: none; }
 }
+/* 체험판 차례 시간의 "직접 ○초" 칸: 단추 줄 높이에 맞춤(옆 칸 줄바꿈에 늘어나지 않게) */
+.isl-turn__form .isl-seg > .isl-home__own { align-self: center; height: auto; }
+.isl-turn__form .isl-home__min { width: 36px; }   /* 초는 세 자리까지(10~180) */

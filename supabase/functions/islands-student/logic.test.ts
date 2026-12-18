@@ -181,6 +181,9 @@ import * as T from "../../../site/js/turn-core.js";
 
 test("차례 경기: 설정 검사·차례 순서·시계·끝", () => {
   assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 7, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ...P.DEFAULT_PACK, kinds: [...P.DEFAULT_PACK.kinds] }, sec: 60, rounds: 4, size: "m" });
+  assert.equal(T.normTurnCfg({ sec: 75 }).sec, 75);   // 직접 넣은 차례 시간(10~180초)
+  assert.equal(T.normTurnCfg({ sec: 200 }).sec, 60);
+  assert.equal(T.normTurnCfg({ sec: 12.5 }).sec, 60);
   assert.deepEqual(T.normTurnCfg({ groups: 2, names: ["  햇살 모둠", "아주아주긴이름이에요", "남는 이름"] }).names, ["햇살", "아주아주긴이"]);
   const g = T.newGame({ groups: 2, sec: 20, rounds: 3 }, 42);
   assert.ok(T.validGame(g));

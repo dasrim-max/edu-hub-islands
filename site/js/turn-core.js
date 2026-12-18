@@ -7,7 +7,10 @@ import { makeQuestion, normPack, DEFAULT_PACK } from "/shared/quiz.js";   // 쌤
 import { cleanName } from "./names.js";
 
 export const TURN_GROUPS = [2, 3, 4, 5, 6];
-export const TURN_SECS = [20, 30, 45, 60, 90];
+export const TURN_SECS = [30, 45, 60, 90];   // 그 밖의 시간(예: 20초·2분)은 직접 넣기 칸에서
+/** 선생님이 직접 넣는 차례 시간(초): 10~180 */
+export const MIN_SEC = 10, MAX_SEC = 180;
+export const okSec = (n) => Number.isInteger(n) && n >= MIN_SEC && n <= MAX_SEC;
 export const TURN_ROUNDS = [3, 4, 5, 6, 8, 0];   // 0 = 제한 없음(선생님이 그만하기를 누를 때까지)
 /** 지도 크기: 기본(모둠 수에 맞춘 크기)에서 고리를 빼거나 더해요 */
 export const MAP_SIZES = [
@@ -60,7 +63,7 @@ export function normTurnCfg(c = {}) {
     groups,
     names: Array.from({ length: groups }, (_, i) => cleanName(Array.isArray(c.names) ? c.names[i] : "")),
     pack: normPack(c.pack) || DEFAULT_PACK,
-    sec: pickOf(TURN_SECS, c.sec, 60),   // 기본 1분(2026-12-18 선생님 결정: 3학년 이상 이야기·분수 문제도 한 차례에 2~3개)
+    sec: okSec(Number(c.sec)) ? Number(c.sec) : 60,   // 기본 1분(2026-12-18 선생님 결정: 3학년 이상 이야기·분수 문제도 한 차례에 2~3개)
     rounds: pickOf(TURN_ROUNDS, c.rounds, 4),
     size: sizeOf(c.size).id,
   };
