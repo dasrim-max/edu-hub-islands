@@ -1,7 +1,7 @@
 // 교사 경기 화면 하나: 대기(학생 초대·모둠 보기) → 진행 중(교실 TV: 전체 지도 + 순위 + 남은 시간) → 끝(순위·시상대).
 // 학생 이름은 nameOf(이 컴퓨터의 실명 표, 없으면 "7번 · 파란고래"). 모둠경기는 모둠 점수만 순위에 보여요.
 import { h, fill, modeOf, clock, friendly, teamName, fillNames, NAME_MAX } from "./common.js";
-import { packLabel } from "./problems.js";
+import { packLabel } from "/shared/quiz.js";
 import { generateMap, scores, ranking, MAX_TEAMS, placeBoxes, boxesLeft } from "./rules.js";
 import { createBoard, teamClass, seenByAny } from "./board.js";
 import { tilesFromRows } from "./api-teacher.js";

@@ -3,7 +3,7 @@
 // 맞힌 정답은 고른 칸에 쌓여요(판 규칙은 rules.js 그대로). 모둠마다 정한 바퀴만큼 돌면 끝.
 // 보호 시간(GUARD_MS) 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
 import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking, rng, grid, teamView, widenReach, placeBoxes, SEA } from "./rules.js";
-import { makeQuestion, normPack, DEFAULT_PACK } from "./problems.js";
+import { makeQuestion, normPack, DEFAULT_PACK } from "/shared/quiz.js";   // 쌤허브 공통 문제 만들기(시험 때는 test-hooks.mjs 가 _shared 사본으로 이어 줌)
 import { cleanName } from "./names.js";
 
 export const TURN_GROUPS = [2, 3, 4, 5, 6];

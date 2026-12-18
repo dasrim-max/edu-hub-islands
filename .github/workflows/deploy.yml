@@ -40,7 +40,7 @@ jobs:
         run: cp -r .portal/supabase/functions/_shared supabase/functions/_shared
       - name: 순수 로직 시험
         if: steps.chk.outputs.skip != '1'
-        run: node --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
+        run: node --import ./supabase/functions/islands-student/test-hooks.mjs --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
       - uses: supabase/setup-cli@v1
         if: steps.chk.outputs.skip != '1'
         with:

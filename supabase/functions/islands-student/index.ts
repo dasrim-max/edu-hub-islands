@@ -14,7 +14,7 @@
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
 import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
-import { isRight, makeQuestion, normPack } from "./problems.js";
+import { isRight, makeQuestion, normPack } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
 const ACTIONS = ["matches", "state", "answer", "item"];

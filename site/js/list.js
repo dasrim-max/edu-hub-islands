@@ -1,7 +1,8 @@
 // 교사 첫 화면(세 칸): 왼쪽 경기 설정, 가운데 만든 경기(이름·시작 단추)와 지난 경기, 오른쪽 바다 그림.
 // 교사마다 열린 경기는 하나만(학생이 "앱 전체"로 들어오면 그 경기로 가요).
 import { h, fill, MODES, MINUTES, MIN_MINUTES, MAX_MINUTES, okMinutes, modeOf, when, friendly, fillNames, teamName } from "./common.js";
-import { OPS, LEVELS, DEFAULT_PACK, normPack, packLabel } from "./problems.js";
+import { normPack, packLabel } from "/shared/quiz.js";
+import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
 import { local } from "/shared/local.js";
 
@@ -22,7 +23,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   let groups = Math.min(8, Math.max(2, Number(saved.groups) || 4));
   let minutes = okMinutes(Number(saved.minutes)) ? Number(saved.minutes) : 10;
   let ownTime = !MINUTES.includes(minutes);   // 경기 시간 직접 입력
-  const pack = normPack(saved.pack) || DEFAULT_PACK;
+  let pack = normPack(saved.pack);   // 문제 범위(쌤허브 공통 문제 만들기). 고른 것이 없으면 null → 경기 만들기 단추를 막아요
   const seg = (label, list, now, text, set) => h("div", { class: "isl-seg", role: "radiogroup", "aria-label": label }, list.map((v) =>
     h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-h-${label}`, value: v, checked: v === now, onchange: () => set(v) }), h("span", { text: text(v) }))));
   // 경기 시간: 3·5·10·15·20분 단추, 또는 마지막 칸에 직접 넣기(1~60분). 칸에 쓰면 단추 선택이 풀려요
@@ -54,14 +55,12 @@ export async function mountList({ root, api, onOpen, preset = null }) {
       onchange: () => { groupWay = id; mode = id; sync(); } }), h("span", { text: label }))));
   const modeHint = h("p", { class: "isl-hint isl-home__hint" });
   const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), h("div", { class: "isl-home__grow" }, seg("모둠 수", [2, 3, 4, 5, 6, 7, 8], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox));
-  const opsBox = h("div", { class: "isl-checks" }, OPS.map((o) =>
-    h("label", { class: "isl-check" }, h("input", { type: "checkbox", value: o.id, checked: pack.ops.includes(o.id) }), h("span", { text: o.label }))));
-  const lvBox = h("div", { class: "isl-radios isl-home__lv" }, LEVELS.map((l) =>
-    h("label", { class: "isl-radio" }, h("input", { type: "checkbox", value: l.id, checked: pack.levels.includes(l.id) }),
-      h("span", {}, h("b", { text: l.label }), h("small", { text: l.hint })))));
+  const quizBox = h("div", { class: "isl-home__quiz" });
   const err = h("div", { class: "isl-formerr" });
   const okBtn = h("button", { class: "ss-btn ss-btn--main isl-home__make", type: "button", text: "경기 만들기", onclick: () => create() });
   const classHint = h("p", { class: "isl-hint", text: "반별 경기는 쌤허브에 소속 학교를 등록한 선생님만 열 수 있어요. 만든 뒤 학년 코드를 같은 학교 선생님께 알려 주세요." });
+  const picker = mountQuizPicker({ root: quizBox, value: pack, onChange: (p) => { pack = p; okBtn.disabled = !p; } });
+  okBtn.disabled = !pack;
   function sync() { groupRow.hidden = mode === "solo" || mode === "class"; classHint.hidden = mode !== "class"; modeHint.textContent = modeOf(mode).hint; }
   sync();
   // 항목 사이 연한 회색 줄: 패널 높이가 화면에 맞춰 늘어나면 줄이 빈 곳 가운데에 오도록 따로 둬요
@@ -73,7 +72,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     h("div", { class: "isl-form isl-home__panel" },
       h("div", { class: "isl-home__hints" }, modeHint, classHint),
       sep(), groupRow, sep(),
-      h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
+      h("fieldset", { class: "isl-field isl-home__qfield" }, h("legend", { text: "문제 범위 · 학년·단원·차시" }), quizBox),
       sep(),
       // 경기 시간과 만들기 단추는 한 줄(태블릿 한 화면에 들어가게)
       h("div", { class: "isl-home__last" },
@@ -130,8 +129,8 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   /** 경기 만들기: 열린 경기는 하나만. 만든 경기는 가운데에(시작은 거기서) */
   async function create() {
     fill(err);
-    const p = normPack({ ops: [...opsBox.querySelectorAll("input:checked")].map((x) => x.value), levels: [...lvBox.querySelectorAll("input:checked")].map((x) => Number(x.value)) });
-    if (!p) { fill(err, errorBox("셈(덧셈·뺄셈)과 수준을 하나 이상 골라 주세요.")); return; }
+    const p = normPack(picker.get());
+    if (!p) { fill(err, errorBox("문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
     if (ownTime) {
       const n = Number(ownInput.value);
       if (!okMinutes(n)) { fill(err, errorBox(`경기 시간은 ${MIN_MINUTES}분에서 ${MAX_MINUTES}분 사이로 넣어 주세요.`)); ownInput.focus(); return; }
@@ -155,7 +154,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
       await load();
       midEl.querySelector(".isl-home__go")?.focus();
     } catch (e) { fill(err, errorBox(e.message || friendly(e))); }
-    okBtn.disabled = false;
+    okBtn.disabled = !pack;
   }
 
   /** 반별 경기: 다른 선생님이 알려 준 학년 코드로 우리 반 들어가기 */

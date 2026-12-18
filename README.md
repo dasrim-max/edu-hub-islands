@@ -19,7 +19,7 @@
 - **차례 경기 지도**: 지도 크기(작게·보통·넓게·아주 넓게, 칸 수 표시)를 고르고, 지도는 30% 더 멀리서 봐요. 설정 화면은 한 화면에(오른쪽 바다 지도 그림 `img/hero-map.webp`(운영 교사가 준 그림, 2026-12-17), 사람·동물 캐릭터 없음).
 - 참여 방식(첫 화면 설정 맨 위 탭): **개인별** · **모둠별**(랜덤으로 나누기 / 선생님이 정하기) · **반별**(같은 학교 여러 반이 한 바다에서 동시에, 학년 코드로 반이 들어옴, 반 인원에 맞춰 칸마다 정답 수 조절 — 설계 `docs/반별-경기-설계.md`). 모둠경기는 모둠 점수만, 반별 경기는 다른 반에 반 합계만 보여 줍니다.
 - 첫 화면은 세 칸: 왼쪽 경기 설정 → 경기 만들기, 가운데 만든 경기(이름·학년 코드·시작 단추)와 지난 경기, 오른쪽 그림.
-- 문제: 덧셈·뺄셈, 1~2학년 수준 5단계에서 골라 무작위로 나옵니다(`site/js/problems.js`). 학년·단원별 문제 묶음은 다음에 더합니다.
+- 문제: **쌤허브 공통 문제 만들기**(포털 `/shared/quiz.js`)로, 선생님이 학년·학기·단원·차시를 골라요(지금은 1~2학년 수학 덧셈·뺄셈·곱셈). 여러 단원·차시를 함께 고를 수 있고, 고른 범위 안에서 무작위로 나와요. 지난 경기의 옛 범위(덧셈·뺄셈 5단계)도 그대로 열려요.
 - 판: 육각 바다에 높이가 다른 섬들. **가장 큰 섬(산꼭대기)은 판 가운데**, 모둠 **항구**(뺏기지 않음)는 모두 가장자리에 고르게. 항구에서 출발해
   안개 걷기(정답 2) → 항로(1, 소용돌이 4) → 깃발(작은 섬 3 · 해안 4 · 언덕 8 · 봉우리 12) → 깃발 올리기(+1, 세 배까지, 지도에서 깃대가 처음 → 2배 → 3배로 높아짐).
   남의 땅은 그 땅의 깃발 높이만큼 정답을 모아 빼앗고, 빼앗긴 뒤 30초는 보호됩니다.
@@ -33,7 +33,6 @@
 
 ## 포털에 요청할 것
 
-- **문제 만들기 공통 모듈(2026-12-17 요청, 포털 세션에 전달)**: 게임 앱들이 함께 쓰는 "학년·단원·차시를 골라 문제 만들기". 1단계는 **1~2학년 수학 덧셈·뺄셈·곱셈(곱셈구구)**만, 단원별·차시별로 고르기(여러 단원·차시 함께). 화면(고르기 창)·서버(채점) 둘 다 같은 순수 함수를 씀. 다 되면 섬피스는 지금 `site/js/problems.js`(덧셈·뺄셈 5단계)를 공통 모듈로 바꾸고, 지난 경기의 옛 꾸러미(`{ ops, levels }`)도 계속 열리게 한다.
 - **게임 앱 스타일 G10 "양피지 바다 모험" 추가**(2026-12-17, 운영 교사 확인 디자인). 섬피스만의 색이 아니라 **게임 묶음(G)의 새 앱 스타일**로 두어, 다른 게임 앱도 관리자 표에서 고를 수 있게 해 주세요. 앱은 모양(입체 두께·테·둥글기)을 이미 넣어 두었고, 색만 이 스타일에서 받아요. 요청서 전문은 아래 "G10 요청서".
 
 ### G10 요청서 (포털 세션에 그대로 전달)
@@ -86,19 +85,20 @@
 ```
 site/                         사이트(포털이 /islands 로 합침)
   index.html  css/islands.css(화면 틀)  css/islands-art.css + img/art.svg(판 그림) + img/map/*.webp(지도 그림 파일)
-  js/main.js(입구)  rules.js(판 규칙)  problems.js(문제)  board.js(판 그리기)
+  js/main.js(입구)  rules.js(판 규칙)  문제는 /shared/quiz.js(공통)  board.js(판 그리기)
   js/list.js(경기 목록·새 경기)  match.js(대기·진행·결과)  student.js(학생 화면)
   js/turn-core.js(차례 경기 규칙)  turn.js(차례 경기 화면 · 체험판)
 supabase/migrations/          DB(표 islands_*, RLS, 시작·참가 함수)
 supabase/tests/               권한 시험(islands_rls_test.sql, 32개)
-supabase/functions/islands-student/   학생용 서버 함수(상태 읽기·답 내기), rules.js·problems.js 는 site 사본
+supabase/functions/islands-student/   학생용 서버 함수(상태 읽기·답 내기), rules.js 는 site 사본, 문제는 ../_shared/quiz.js(포털 공통, 배포 때 복사)
 preview/                      가짜 서버로 화면 확인(배포 안 함): preview/index.html, ?as=student&me=N, ?bots=N
 ```
 
 ## 시험
 
 ```bash
-node --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
+cp -r ../edu-hub/supabase/functions/_shared supabase/functions/_shared   # 포털 공통 도우미(문제 만들기 포함) 사본
+node --import ./supabase/functions/islands-student/test-hooks.mjs --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
 ```
 
 권한 시험은 `supabase/tests/islands_rls_test.sql` 을 SQL Editor 에 붙여 넣어 돌립니다(마지막 표가 모두 true, 끝에 롤백).

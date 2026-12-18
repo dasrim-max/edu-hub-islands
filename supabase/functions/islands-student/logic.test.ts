@@ -1,43 +1,35 @@
-// 섬피스 바다모험 순수 로직 시험: node --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
+// 섬피스 바다모험 순수 로직 시험(먼저 포털의 supabase/functions/_shared 를 이 저장소 supabase/functions/_shared 로 복사):
+//   node --import ./supabase/functions/islands-student/test-hooks.mjs --experimental-strip-types --test supabase/functions/islands-student/logic.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as R from "./rules.js";
-import * as P from "./problems.js";
+import * as P from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(포털 _shared 사본)
 import { rowToTile, tileArg, tilesFromRows, tileToRow, viewFor } from "./logic.ts";
 
 const here = (f: string) => new URL(f, import.meta.url);
 
-test("화면 쪽 규칙·문제 파일과 서버 사본이 같다", () => {
-  for (const f of ["rules.js", "problems.js"]) {
+test("화면 쪽 규칙 파일과 서버 사본이 같다", () => {
+  for (const f of ["rules.js"]) {
     assert.equal(readFileSync(here(`./${f}`), "utf8"), readFileSync(here(`../../../site/js/${f}`), "utf8"), `${f} 사본이 다릅니다: cp site/js/${f} supabase/functions/islands-student/${f}`);
   }
 });
 
-test("문제: 수준마다 범위가 맞고 답은 0~99", () => {
+test("문제(공통 모듈): 옛 섬피스 꾸러미도 읽고, 모든 차시에서 숫자 답이 나온다", () => {
   const rnd = R.rng(11);
-  for (const level of [1, 2, 3, 4, 5]) {
-    for (let i = 0; i < 2000; i++) {
-      for (const op of ["add", "sub"]) {
-        const q = P.makeQuestion({ ops: [op], levels: [level] }, rnd);
-        const [a, , b] = q.t.split(" ");
-        const x = Number(a), y = Number(b);
-        assert.ok(q.a >= 0 && q.a <= 99, q.t);
-        if (level === 1) assert.ok(x <= 10 && y <= 10 && (op === "sub" || q.a <= 10), q.t);
-        if (level === 2) assert.ok(op === "add" ? q.a >= 11 && q.a <= 18 && x <= 9 && y <= 9 : x >= 11 && x <= 18 && y <= 9 && (x % 10) < y, q.t);
-        if (level === 3) assert.ok(op === "add" ? (y < 10 ? (x % 10) + y <= 9 : x % 10 === 0 && y % 10 === 0) : (y < 10 ? (x % 10) >= y : x % 10 === 0), q.t);
-        if (level === 4) assert.ok(x >= 10 && y >= 10 && (op === "add" ? (x % 10) + (y % 10) <= 9 : (x % 10) >= (y % 10)), q.t);
-        if (level === 5) assert.ok(x >= 10 && y >= 10 && (op === "add" ? (x % 10) + (y % 10) >= 10 : (x % 10) < (y % 10)), q.t);
-        assert.equal(op === "add" ? x + y : x - y, q.a, q.t);
-      }
-    }
+  assert.deepEqual(P.normPack({ ops: ["add", "sub"], levels: [1, 2] }), { v: 2, kinds: ["add.le9", "add.make10", "add.1d.carry", "sub.le9", "sub.from10", "sub.teen.borrow"] });
+  const all = Object.keys(P.LESSON).filter((id) => P.LESSON[id].lesson.kinds.length);
+  assert.ok(all.length > 10);
+  for (const id of all) for (let i = 0; i < 200; i++) {
+    const q = P.makeQuestion({ v: 2, lessons: [id] }, rnd);
+    assert.ok(Number.isInteger(q.a) && q.a >= 0 && q.a <= 9999 && typeof q.t === "string" && q.k, `${id} ${q.t}`);
   }
 });
 
 test("문제: 꾸러미 검사·채점", () => {
   assert.equal(P.normPack({ ops: [], levels: [1] }), null);
   assert.equal(P.normPack({ ops: ["mul"], levels: [1] }), null);
-  assert.deepEqual(P.normPack({ ops: ["sub", "add", "add"], levels: [3, "1", 9] }), { ops: ["sub", "add"], levels: [1, 3] });
+  assert.equal(P.normPack({ v: 2, lessons: [] }), null);
   assert.equal(P.isRight({ t: "7 + 8", a: 15 }, "15"), true);
   assert.equal(P.isRight({ t: "7 + 8", a: 15 }, " 15 "), true);
   assert.equal(P.isRight({ t: "7 + 8", a: 15 }, "14"), false);
@@ -181,7 +173,7 @@ test("DB 줄 ↔ 칸 상태, 학생에게는 우리 팀 것만", () => {
 import * as T from "../../../site/js/turn-core.js";
 
 test("차례 경기: 설정 검사·차례 순서·시계·끝", () => {
-  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 7, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ops: ["add", "sub"], levels: [1, 2] }, sec: 30, rounds: 4, size: "m" });
+  assert.deepEqual(T.normTurnCfg({ groups: 9, sec: 7, rounds: 7, pack: null }), { groups: 4, names: ["", "", "", ""], pack: { ...P.DEFAULT_PACK, kinds: [...P.DEFAULT_PACK.kinds] }, sec: 30, rounds: 4, size: "m" });
   assert.deepEqual(T.normTurnCfg({ groups: 2, names: ["  햇살 모둠", "아주아주긴이름이에요", "남는 이름"] }).names, ["햇살", "아주아주긴이"]);
   const g = T.newGame({ groups: 2, sec: 20, rounds: 3 }, 42);
   assert.ok(T.validGame(g));

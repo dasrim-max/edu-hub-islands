@@ -4,12 +4,13 @@
 // guest = 쌤허브 로그인 없이 연 체험판(끝나면 가입 안내). 교사(로그인)는 경기 목록의 "한 대로 차례 경기"로 들어와요.
 // 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
 import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME } from "./common.js";
-import { OPS, LEVELS, isRight } from "./problems.js";
+import { isRight, normPack, packLabel } from "/shared/quiz.js";
+import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { TURN_GROUPS, TURN_SECS, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
-import { ask, errorBox } from "/shared/dialog.js";
+import { ask, errorBox, openModal } from "/shared/dialog.js";
 import { openRelay, isCode } from "./relay.js";
 import { mountWatch } from "./watch.js";
 import { isTouch, installButton, askLinkCode } from "./install.js";
@@ -106,11 +107,22 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     }
     drawNames();
     const autoBtn = h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "자동으로 정하기", onclick: () => { names = fillNames([], cfg.groups); drawNames(); } });
-    const opsBox = h("div", { class: "isl-checks" }, OPS.map((o) =>
-      h("label", { class: "isl-check" }, h("input", { type: "checkbox", value: o.id, checked: cfg.pack.ops.includes(o.id) }), h("span", { text: o.label }))));
-    const lvBox = h("div", { class: "isl-radios" }, LEVELS.map((l) =>
-      h("label", { class: "isl-radio" }, h("input", { type: "checkbox", value: l.id, checked: cfg.pack.levels.includes(l.id) }),
-        h("span", {}, h("b", { text: l.label }), h("small", { text: l.hint })))));
+    // 문제 범위: 쌤허브 공통 "학년·단원·차시 고르기"를 창으로 열어요(체험판 설정이 한 화면에 들어가게 여기에는 한 줄 요약만).
+    // 고른 것이 없으면 경기 시작 단추를 막아요
+    let pack = normPack(cfg.pack);
+    const sumEl = h("span", { class: "isl-turn__qsum" });
+    const showSum = () => { sumEl.textContent = pack ? packLabel(pack) : "차시를 하나 이상 골라 주세요"; sumEl.classList.toggle("is-empty", !pack); };
+    function pickQuiz() {
+      let next = pack;
+      const box = h("div", { class: "isl-turn__quiz" });
+      mountQuizPicker({ root: box, value: pack, onChange: (p) => { next = p; okQ.disabled = !p; } });
+      const okQ = h("button", { class: "ss-btn ss-btn--main", type: "button", text: "이 범위로", disabled: !next,
+        onclick: () => { pack = next; showSum(); startBtn.disabled = !pack; m.close(); } });
+      const m = openModal({ title: "문제 범위 고르기", body: [box], foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), okQ], wide: true });
+    }
+    const quizBox = h("div", { class: "isl-row isl-turn__qrow" }, sumEl,
+      h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "문제 범위 고르기", onclick: pickQuiz }));
+    showSum();
     const estEl = h("p", { class: "isl-hint" });
     const est = () => { estEl.textContent = cfg.rounds ? `모둠마다 ${cfg.rounds}번씩, 한 번에 ${cfg.sec}초 · 다 하면 약 ${estimateMin(cfg)}분` : `한 번에 ${cfg.sec}초씩 계속 돌아가요 · 선생님이 그만하기를 누르면 끝`; };
     est();
@@ -119,12 +131,12 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     sizeHint();
     const err = h("div", { class: "isl-formerr" });
     const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: () => {
-      const pack = { ops: [...opsBox.querySelectorAll("input:checked")].map((x) => x.value), levels: [...lvBox.querySelectorAll("input:checked")].map((x) => Number(x.value)) };
-      if (!pack.ops.length || !pack.levels.length) { fill(err, errorBox("셈(덧셈·뺄셈)과 수준을 하나 이상 골라 주세요.")); return; }
+      if (!pack) { fill(err, errorBox("문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
       cfg = normTurnCfg({ ...cfg, pack, names: fillNames(names, cfg.groups) });
       store.set(CFG_KEY, cfg);
       start(newGame(cfg));
     } });
+    startBtn.disabled = !pack;
 
     const resume = store.get(SAVE_KEY, null);
     const canResume = validGame(resume) && !isOver(resume);
@@ -160,7 +172,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
         h("div", { class: "isl-turn__pair" },
           h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 번에 푸는 시간" }), seg("차례 시간", TURN_SECS, cfg.sec, (n) => `${n}초`, (n) => { cfg.sec = n; })),
           h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => (n ? `${n}번` : "제한 없음"), (n) => { cfg.rounds = n; }))),
-        h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 · 1~2학년 덧셈·뺄셈" }), opsBox, lvBox),
+        h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 범위 · 학년·단원·차시" }), quizBox),
         err, h("div", { class: "isl-row" }, startBtn, estEl))), hero));
   }
 
