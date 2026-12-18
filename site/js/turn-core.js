@@ -60,7 +60,7 @@ export function normTurnCfg(c = {}) {
     groups,
     names: Array.from({ length: groups }, (_, i) => cleanName(Array.isArray(c.names) ? c.names[i] : "")),
     pack: normPack(c.pack) || DEFAULT_PACK,
-    sec: pickOf(TURN_SECS, c.sec, 30),
+    sec: pickOf(TURN_SECS, c.sec, 60),   // 기본 1분(2026-12-18 선생님 결정: 3학년 이상 이야기·분수 문제도 한 차례에 2~3개)
     rounds: pickOf(TURN_ROUNDS, c.rounds, 4),
     size: sizeOf(c.size).id,
   };
