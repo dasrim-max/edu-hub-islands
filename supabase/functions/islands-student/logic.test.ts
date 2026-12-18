@@ -29,7 +29,7 @@ test("문제(공통 모듈): 옛 섬피스 꾸러미도 읽고, 모든 차시에
       : q.f === "two" ? q.a.map(String) : String(q.a);
     assert.ok(typeof q.t === "string" && q.k && txt && P.isRight(q, R.cleanAnswer(input)), `${id} ${q.t} → ${txt}`);
     const pub = R.publicQuestion(q, 3);
-    assert.ok(!("a" in pub) && pub.n === 3 && pub.s === q.s && pub.f === q.f, `${id} 학생에게 정답을 보내지 않음`);
+    assert.ok(!("a" in pub) && pub.n === 3 && pub.s === q.s && pub.f === q.f && (q.f !== "choice" || (Array.isArray(pub.c) && pub.c.includes(q.a))), `${id} 학생에게 정답을 보내지 않음(객관식은 보기 c 를 보냄)`);
   }
 });
 

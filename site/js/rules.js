@@ -309,7 +309,7 @@ export function answerText(q) {
 export function publicQuestion(q, n) {
   if (!q) return null;
   const out = { n, t: q.t, s: q.s };
-  for (const k of ["f", "u", "lowest", "mixed"]) if (q[k] !== undefined) out[k] = q[k];
+  for (const k of ["f", "u", "c", "lowest", "mixed"]) if (q[k] !== undefined) out[k] = q[k];
   return out;
 }
 
