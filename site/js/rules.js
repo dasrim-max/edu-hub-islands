@@ -347,6 +347,6 @@ export function practiceProgress(rows, { climb = true, lv = 0 } = {}) {
   return { runs: rows.length, wins, best, stars, top, open };
 }
 
-/** 오답 쉬기(아무 답이나 눌러 맞히지 못하게): 연달아 틀린 횟수 1번 3초, 2번 5초, 3번부터 8초. 맞히면 처음부터 */
-export const WRONG_WAIT = [3, 5, 8];
+/** 오답 쉬기(아무 답이나 눌러 맞히지 못하게): 연달아 틀린 횟수 1번 2초, 2번 3초, 3번부터 4초. 맞히면 처음부터 */
+export const WRONG_WAIT = [2, 3, 4];
 export const wrongWait = (miss) => (miss > 0 ? WRONG_WAIT[Math.min(miss, WRONG_WAIT.length) - 1] : 0);
