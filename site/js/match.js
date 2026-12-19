@@ -5,6 +5,7 @@ import { packLabel } from "/shared/quiz.js";
 import { fairMap, scores, ranking, MAX_TEAMS, placeBoxes, boxesLeft, practiceProgress, starsOf } from "./rules.js";
 import { pirateImg, stageText } from "./pirates.js";
 import { createBoard, teamClass, seenByAny } from "./board.js";
+import { howtoButton } from "./howto.js";
 import { tilesFromRows } from "./api-teacher.js";
 import { startPolling } from "/shared/poll.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
@@ -53,7 +54,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const err = h("div", { class: "isl-formerr" });
     let players = [];
     fill(root, lobbyArt(),
-      h("header", { class: "isl-head" }, headTools(inviteBtn(), startBtn),
+      h("header", { class: "isl-head" }, headTools(howtoButton(), inviteBtn(), startBtn),
         h("h1", { class: "isl-title", text: "학생을 기다리는 중이에요" }),),
       err,
       match.mode !== "solo" ? h("div", { class: "isl-row" },
@@ -109,7 +110,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const err = h("div", { class: "isl-formerr" });
     const box = h("div", { class: "isl-lobby", "aria-live": "polite" }, loadingBox("들어온 반을 불러오는 중이에요"));
     fill(root, lobbyArt(),
-      h("header", { class: "isl-head" }, headTools(inviteBtn(), leaveBtn, startBtn),
+      h("header", { class: "isl-head" }, headTools(howtoButton(), inviteBtn(), leaveBtn, startBtn),
         h("h1", { class: "isl-title", text: host ? "다른 반을 기다리는 중이에요" : "반별 경기에 들어왔어요" }),),
       h("section", { class: "isl-box isl-classcode" },
         h("span", { class: "isl-hint", text: "학년 코드" }), h("b", { class: "isl-classcode__v", text: match.code || "" }),

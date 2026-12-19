@@ -14,6 +14,7 @@ import { TURN_GROUPS, TURN_SECS, MIN_SEC, MAX_SEC, okSec, TURN_ROUNDS, MAP_SIZES
 import { ask, errorBox, openModal } from "/shared/dialog.js";
 import { TURN_CH, openRelay, isCode } from "./codes.js";
 import { mountWatch } from "./watch.js";
+import { howtoButton } from "./howto.js";
 import { mountGroupHost } from "./group.js";
 import { GROUP_MINUTES } from "./group-core.js";
 import { isTouch, installButton, askLinkCode } from "/shared/install.js";
@@ -198,6 +199,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const tools = h("div", { class: "isl-head__tools" },
       onBack ? h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "← 경기 목록", onclick: () => leave() }) : null,
       h("span", { class: "isl-head__sp" }),
+      code ? null : howtoButton(),   // 게임 방법 영상(선생님 PC·전자칠판에서 함께 보기)
       code ? linkEl
         // 태블릿(설치한 앱 포함): 선생님 PC 화면의 연결 코드로 연결. PC: QR 띄우기
         : isTouch ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "선생님 PC 연결", onclick: () => askLinkCode({ text: LINK_TEXT, onCode: (c) => { location.href = `?link=${c}`; } }) })
