@@ -6,6 +6,7 @@ import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
 import { local } from "/shared/local.js";
 import { PIRATES, stageText } from "./pirates.js";
+const GROUP_LIMIT = 6;   // 모둠 경기 모둠 수 최대(태블릿 모둠 경기 GROUP_MAX 와 같게)
 
 const store = local("islands");
 
@@ -21,7 +22,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   // ── 왼쪽: 설정(지난번 고른 값을 이 기기에 기억) ──
   const saved = preset || store.get("last", null) || {};
   let mode = MODES.some((x) => x.id === saved.mode) ? saved.mode : "random";
-  let groups = Math.min(8, Math.max(2, Number(saved.groups) || 4));
+  let groups = Math.min(GROUP_LIMIT, Math.max(2, Number(saved.groups) || 4));   // 모둠 경기는 6모둠까지(2026-12-19)
   let minutes = okMinutes(Number(saved.minutes)) ? Number(saved.minutes) : 10;
   let ownTime = !MINUTES.includes(minutes);   // 경기 시간 직접 입력
   let pack = normPack(saved.pack);   // 문제 범위(쌤허브 공통 문제 만들기). 고른 것이 없으면 null → 경기 만들기 단추를 막아요
@@ -60,7 +61,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
       onchange: () => { groupWay = id; mode = id; sync(); } }), h("span", { text: label }))));
   const hintsBox = h("div", { class: "isl-home__hints" });   // 반별 경기 안내만(다른 탭은 이 줄과 아래 구분선을 숨겨요)
   const hintsSep = h("hr", { class: "isl-home__sep", "aria-hidden": "true" });
-  const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), h("div", { class: "isl-home__grow" }, seg("모둠 수", [2, 3, 4, 5, 6, 7, 8], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox));
+  const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), h("div", { class: "isl-home__grow" }, seg("모둠 수", [2, 3, 4, 5, 6], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox));
   // 해적 도전: 도전 방식(차례로 깨기 / 한 단계만 + 단계 고르기) + 학생이 범위를 바꿀 수 있는지(모둠 줄과 같은 자리 — 탭을 바꿔도 패널 크기 그대로)
   const stageSel = h("select", { class: "ss-select isl-home__stage", "aria-label": "도전할 단계", disabled: climb, onchange: () => { lv = Number(stageSel.value); } },
     PIRATES.map((p, i) => h("option", { value: String(i), selected: i === lv, text: stageText(i) })));
