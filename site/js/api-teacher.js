@@ -33,11 +33,11 @@ export function createTeacherApi(hub) {
     async getMatch(id) {
       return take(await sb.from("islands_matches").select(`${M_COLS}, map`).eq("id", id).maybeSingle());
     },
-    /** practice = 개인 연습 방 설정 { lv: 0|1|2, free: 학생이 난이도·범위 바꾸기 } (mode practice 만) */
+    /** practice = 해적 도전 방 설정 { lv: 선생님이 정한 단계 0~9, climb: 1단계부터 차례로 깨기, free: 학생이 문제 범위 바꾸기 } (mode practice 만) */
     async createMatch({ mode, groups, pack, minutes, names = [], practice = null }) {
       const noGroups = mode === "solo" || mode === "class" || mode === "practice";
       return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: noGroups ? null : groups, names: noGroups ? [] : names, pack, minutes,
-        ...(mode === "practice" ? { practice: { lv: [0, 1, 2].includes(practice?.lv) ? practice.lv : 1, free: practice?.free !== false } } : {}) }).select(M_COLS).single());
+        ...(mode === "practice" ? { practice: { lv: Number.isInteger(practice?.lv) && practice.lv >= 0 && practice.lv <= 9 ? practice.lv : 0, climb: practice?.climb !== false, free: practice?.free !== false } } : {}) }).select(M_COLS).single());
     },
     async deleteMatch(id) { take(await sb.from("islands_matches").delete().eq("id", id)); },
     /** 경기 끝내기: 시작 전(대기) 경기는 지도·기록이 없어 지우고, 진행 중 경기만 끝남으로 바꾼다(DB 제약: 끝난 경기는 지도·시작 시간이 있어야 함).

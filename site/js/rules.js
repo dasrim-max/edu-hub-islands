@@ -320,3 +320,27 @@ export function cleanAnswer(v) {
   if (v && typeof v === "object") return { w: s(v.w), n: s(v.n), d: s(v.d) };
   return String(v ?? "").slice(0, 20);
 }
+
+// ── 해적 도전(개인 연습, 2026-12-19): 단계 수와 별 — 화면(practice.js)과 서버(islands-student practice_save)가 함께 써요 ──
+/** 해적 단계 수(lv 0~9 = 1~10단계). DB islands_practice_runs.lv 도 0~9 */
+export const PIRATE_STAGES = 10;
+/** 이긴 판의 별(점수 차이만큼 1~3개). 지거나 비기면 0 */
+export function starsOf(score, bot) {
+  if (!(score > bot)) return 0;
+  const r = score / Math.max(bot, 1);
+  return r >= 2 ? 3 : r >= 1.4 ? 2 : 1;
+}
+/** 내 기록(판마다 { lv, won, score, bot, correct }) → 단계별 별·열린 단계. climb = 1단계부터 차례로 깨기 */
+export function practiceProgress(rows, { climb = true, lv = 0 } = {}) {
+  const stars = Array(PIRATE_STAGES).fill(0);
+  let wins = 0, best = 0;
+  for (const r of rows) {
+    if (r.won) wins += 1;
+    best = Math.max(best, r.correct || 0);
+    const i = Number(r.lv);
+    if (r.won && i >= 0 && i < PIRATE_STAGES) stars[i] = Math.max(stars[i], starsOf(r.score, r.bot) || 1);
+  }
+  const top = stars.reduce((a, s, i) => (s ? i : a), -1);
+  const open = climb ? Math.min(PIRATE_STAGES - 1, top + 1) : lv;   // 도전할 수 있는 가장 높은 단계(차례로 깨기) 또는 선생님이 정한 단계
+  return { runs: rows.length, wins, best, stars, top, open };
+}

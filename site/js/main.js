@@ -40,14 +40,14 @@ if (app.role === "guest") {
   mountTurn({ root, guest: true, onTitle: setTitle, link: q.get("link") });
 } else if (app.role === "student") {
   const me = app.me;
-  // 개인 연습 방이면 서버가 처음 읽을 때 알려 줘요 → 연습 화면(컴퓨터와 겨루기)
+  // 해적 도전(개인 연습) 방이면 서버가 처음 읽을 때 알려 줘요 → 해적 도전 화면
   const open = (id) => { root.classList.remove("ss-pick"); return mountStudent({ root, api: createStudentApi({ me, matchId: id }), me, onTitle: setTitle,
     onPractice: () => mountPractice({ root, me, matchId: id, onTitle: setTitle }) }); };
   if (app.isEntry) {
     await pickContent({ root, title: "참여할 경기를 골라요", text: `${me.label || ""} 학생으로 들어왔어요`,
       emptyTitle: "지금 열린 경기가 없어요", emptyText: "선생님이 경기를 만들면 여기에 보여요.",
       load: async () => (await me.call(FN, { action: "matches", content_id: APP_ENTRY_ID })).matches
-        .map((m) => ({ id: m.id, title: `${modeOf(m.mode).label}${m.groups ? ` · ${m.groups}모둠` : ""}`, sub: m.mode === "practice" ? "컴퓨터와 겨루기" : m.status === "running" ? "진행 중" : "곧 시작해요" })),
+        .map((m) => ({ id: m.id, title: `${modeOf(m.mode).label}${m.groups ? ` · ${m.groups}모둠` : ""}`, sub: m.mode === "practice" ? "해적과 겨뤄 단계 깨기" : m.status === "running" ? "진행 중" : "곧 시작해요" })),
       onPick: (it) => open(it.id) });
   } else {
     open(app.contentId);

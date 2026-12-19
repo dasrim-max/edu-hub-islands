@@ -378,7 +378,7 @@ test("미스터리 상자: 판마다 같은 자리, 항구와 떨어지고 서�
   assert.deepEqual(R.ITEM_IDS, ["scope", "step", "double"]);
 });
 
-test("개인 연습: 컴퓨터는 난이도가 높을수록 더 많이 풀고, 시간이 다 되면 끝나고, 결과는 서버로 보낼 모양", async () => {
+test("해적 도전: 해적은 단계가 높을수록 더 많이 풀고, 시간이 다 되면 끝나고, 결과는 서버로 보낼 모양", async () => {
   const { createPractice, BOT } = await import("../../../site/js/practice-core.js");
   const run = async (lv: number) => {
     let t = 1_000_000;
@@ -405,7 +405,20 @@ test("개인 연습: 컴퓨터는 난이도가 높을수록 더 많이 풀고, �
     assert.equal(r.lv, lv); assert.equal(r.secs, 180); assert.ok(r.correct + r.wrong > 20);
     return r;
   };
-  const easy = await run(0), hard = await run(2);
-  assert.ok(hard.bot > easy.bot, `어려움(${hard.bot})이 쉬움(${easy.bot})보다 점수가 높아요`);
-  assert.equal(BOT.length, 3);
+  const easy = await run(0), hard = await run(9);
+  assert.ok(hard.bot > easy.bot, `10단계(${hard.bot})가 1단계(${easy.bot})보다 점수가 높아요`);
+  assert.equal(BOT.length, R.PIRATE_STAGES);
+  for (let i = 1; i < BOT.length; i++) assert.ok(BOT[i].ms < BOT[i - 1].ms && BOT[i].acc > BOT[i - 1].acc, "단계가 오를수록 빠르고 정확해요");
+});
+
+test("해적 도전: 별과 열린 단계(차례로 깨기 · 한 단계만)", () => {
+  assert.equal(R.starsOf(3, 3), 0); assert.equal(R.starsOf(2, 5), 0);
+  assert.equal(R.starsOf(4, 3), 1); assert.equal(R.starsOf(5, 3), 2); assert.equal(R.starsOf(6, 3), 3); assert.equal(R.starsOf(1, 0), 1);
+  const rows = [{ lv: 0, won: true, score: 9, bot: 3, correct: 10 }, { lv: 1, won: true, score: 5, bot: 4, correct: 7 }, { lv: 2, won: false, score: 2, bot: 6, correct: 4 }];
+  const p = R.practiceProgress(rows);
+  assert.deepEqual(p.stars.slice(0, 4), [3, 1, 0, 0]); assert.equal(p.top, 1); assert.equal(p.open, 2); assert.equal(p.runs, 3); assert.equal(p.wins, 2); assert.equal(p.best, 10);
+  assert.equal(R.practiceProgress([]).open, 0, "처음에는 1단계만");
+  assert.equal(R.practiceProgress(rows, { climb: false, lv: 6 }).open, 6, "한 단계만이면 선생님이 정한 단계");
+  const all = R.practiceProgress(Array.from({ length: 10 }, (_, i) => ({ lv: i, won: true, score: 5, bot: 1, correct: 5 })));
+  assert.equal(all.open, 9, "10단계를 깨도 열린 단계는 10단계까지");
 });

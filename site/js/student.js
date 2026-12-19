@@ -19,9 +19,10 @@ const labelFor = (s, me) => (typeof hubUtil.labelFor === "function" && s ? hubUt
 /**
  * pollMs     다시 읽는 간격(개인 연습은 이 기기 안에서 돌아 1초)
  * onPractice 서버가 "개인 연습 방"이라고 하면(mode practice) 연습 화면으로 넘겨요
- * endActions 개인 연습 끝 화면 아래에 붙일 것(결과 남기기·다시 하기) — (상태) => 요소
+ * endActions 해적 도전 끝 화면 아래에 붙일 것(결과 남기기·다음 단계) — (상태) => 요소
+ * rivalIcon  해적 도전: 위 줄 상대(해적) 그림 — () => 요소
  */
-export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_MS, onPractice = null, endActions = null }) {
+export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_MS, onPractice = null, endActions = null, rivalIcon = null }) {
   root.classList.add("isl-stu", "isl-art");
   root.replaceChildren(loadingBox("바다로 나가는 중이에요"));
 
@@ -71,7 +72,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
   const tn = (t) => (last?.labels?.[t] ? String(last.labels[t]).slice(0, 40) : teamName(last?.names, t));   // "햇살 모둠" · 반별 경기는 "4학년 2반"
   const myTeam = () => last?.me?.team ?? 0;
   const st = () => (last?.tiles ? tilesFromView(last.tiles, myTeam(), Date.now()) : []);
-  const solo = () => last?.mode === "solo" || last?.mode === "practice";   // 개인 경기·개인 연습(컴퓨터와 겨루기)
+  const solo = () => last?.mode === "solo" || last?.mode === "practice";   // 개인 경기·해적 도전(개인 연습)
   const teamText = () => (solo() ? "★ 나" : tn(myTeam()));
 
   function apply(s) {
@@ -115,7 +116,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     if (scoreEl.dataset.text !== barText) {
       scoreEl.dataset.text = barText;
       if (rival) fill(scoreEl, stat("coin", `${mine?.score ?? 0}점`), h("span", { class: "isl-stu__vs", text: "vs" }),
-        h("span", { class: `isl-stu__dot ${teamClass(rival.team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(rival.team)} ${rival.score}점` }));
+        rivalIcon ? rivalIcon() : h("span", { class: `isl-stu__dot ${teamClass(rival.team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(rival.team)} ${rival.score}점` }));
       else fill(scoreEl, ...(mine ? [stat("trophy", `${mine.rank}위`), stat("coin", `${mine.score}점`)] : []));
     }
     if (s.question) renderQuestion(qEl, s.question); else qEl.replaceChildren();   // 분수 [3/4] 는 쌓은 분수로
@@ -257,9 +258,9 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     if (!first) return;
     poll?.stop();
     if (s.joined === false || !s.ranking) {
-      const pr = s.mode === "practice";   // 선생님이 닫은 개인 연습 방
-      fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: pr ? "연습 방이 닫혔어요" : "경기가 끝났어요" }),
-        h("p", { class: "isl-stu__tip", text: pr ? "선생님이 새 연습 방을 열면 다시 할 수 있어요." : "다음 경기를 기다려요." })));
+      const pr = s.mode === "practice";   // 선생님이 닫은 해적 도전 방
+      fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: pr ? "해적 도전 방이 닫혔어요" : "경기가 끝났어요" }),
+        h("p", { class: "isl-stu__tip", text: pr ? "선생님이 새 해적 도전 방을 열면 다시 할 수 있어요." : "다음 경기를 기다려요." })));
       return;
     }
     const mine = s.ranking.find((r) => r.team === myTeam());
@@ -284,8 +285,10 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
   function practiceEnd(s, mine) {
     const rival = s.ranking.find((r) => r.team !== myTeam());
     const my = mine?.score ?? 0, bot = rival?.score ?? 0;
+    const foe = tn(rival?.team ?? 1);
+    const josa = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? "을" : "를"; };   // 받침 있으면 을
     const result = h("section", { class: "isl-stu__panel isl-stu__panel--end" },
-      h("p", { class: "isl-stu__big", text: my > bot ? "이겼어요!" : my === bot ? "비겼어요" : "아쉽게 졌어요" }),
+      h("p", { class: "isl-stu__big", text: my > bot ? `${foe}${josa(foe)} 물리쳤어요!` : my === bot ? "비겼어요" : "아쉽게 졌어요" }),
       h("p", { class: "isl-stu__target", text: `나 ${my}점 : ${tn(rival?.team ?? 1)} ${bot}점` }),
       h("p", { class: "isl-stu__tip", text: `맞힌 문제 ${s.me?.correct ?? 0}개 · 틀린 문제 ${s.me?.wrong ?? 0}개` }),
       endActions?.(s) ?? null);

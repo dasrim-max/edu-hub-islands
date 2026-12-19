@@ -1,14 +1,15 @@
-// 섬피스 바다모험 개인 연습(컴퓨터와 겨루기): 학생 기기 안에서만 도는 판(서버 없음). 한 판이 끝나면 결과만 서버(practice_save)에 남겨요.
+// 섬피스 바다모험 해적 도전(개인 연습): 학생 기기 안에서만 도는 판(서버 없음). 한 판이 끝나면 결과만 서버(practice_save)에 남겨요.
 // 학생 화면(student.js)이 쓰는 학생 api(state·answer·item·forgetMap)와 같은 모양이라, 화면은 정식판 개인 경기와 같아요.
-// 나 = 팀 0, 컴퓨터 = 팀 1. 컴퓨터는 난이도마다 정한 빠르기·정확도로 땅을 넓혀요(판 규칙은 rules.js 그대로).
+// 나 = 팀 0, 해적(컴퓨터) = 팀 1. 해적은 단계마다 정한 빠르기·정확도로 땅을 넓혀요(판 규칙은 rules.js 그대로).
 import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, emptyTile, generateMap, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
 import { isRight, makeQuestion, normPack, DEFAULT_PACK } from "/shared/quiz.js";
 
-/** 난이도(0 쉬움 · 1 보통 · 2 어려움): ms = 컴퓨터가 한 문제를 푸는 데 걸리는 시간, acc = 맞힐 확률 */
+/** 해적 단계(lv 0~9 = 1~10단계): ms = 해적이 한 문제를 푸는 데 걸리는 시간, acc = 맞힐 확률. 단계가 오를수록 빠르고 정확해요 */
 export const BOT = [
-  { ms: 9000, acc: 0.6 },
-  { ms: 6000, acc: 0.8 },
-  { ms: 4000, acc: 0.92 },
+  { ms: 11000, acc: 0.55 }, { ms: 9500, acc: 0.6 }, { ms: 8200, acc: 0.65 },    // 선원
+  { ms: 7100, acc: 0.7 }, { ms: 6200, acc: 0.74 }, { ms: 5400, acc: 0.78 },     // 간부
+  { ms: 4700, acc: 0.83 }, { ms: 4100, acc: 0.87 }, { ms: 3600, acc: 0.91 },    // 지휘관
+  { ms: 3200, acc: 0.95 },                                                       // 전설
 ];
 const PRI = { capture: 3, flag: 4, route: 2, fog: 1 };   // 컴퓨터가 칸을 고르는 순서: 깃발·빼앗기 > 항로 > 안개
 
@@ -16,9 +17,9 @@ const PRI = { capture: 3, flag: 4, route: 2, fog: 1 };   // 컴퓨터가 칸을 
  * @param {{ pack: object, lv: number, minutes: number, rival?: string, rnd?: () => number, clock?: () => number }} o
  *   rival = 컴퓨터 이름(화면에 보임), clock = 시계(시험용)
  */
-export function createPractice({ pack, lv = 1, minutes = 5, rival = "컴퓨터", rnd = Math.random, clock = Date.now, seed = Math.floor(rnd() * 2 ** 31) }) {
+export function createPractice({ pack, lv = 0, minutes = 5, rival = "해적", rnd = Math.random, clock = Date.now, seed = Math.floor(rnd() * 2 ** 31) }) {
   const p = normPack(pack) || DEFAULT_PACK;
-  const bot = BOT[lv] || BOT[1];
+  const bot = BOT[lv] || BOT[0];
   const map = generateMap({ teams: 2, solo: true, seed });
   const st = map.k.map(() => emptyTile());
   const startAt = clock(), endAt = startAt + minutes * 60_000;

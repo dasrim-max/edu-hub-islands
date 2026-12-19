@@ -17,6 +17,7 @@
 .isl-body, .isl-art {
   --isl-t0: #2f6cf6; --isl-t1: #ff7a1a; --isl-t2: #a259f0; --isl-t3: #e5483d;
   --isl-t4: #e8459b; --isl-t5: #f2b705; --isl-t6: #8a5a2b; --isl-t7: #16324f;
+  --isl-star: #e0a800;   /* 해적 도전 별 */
 }
 
 .isl-board { display: block; width: 100%; height: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; }

@@ -6,8 +6,8 @@
 //   state    참가(처음이면 팀을 정함) + 지금 판·문제·순위. have_map: true 면 판 모양은 다시 보내지 않는다
 //   answer   지금 문제에 답하기 { qn, answer, tile } → 맞으면 고른 칸에 정답 하나를 더한다. 돌려주는 값은 state + result
 //   item     아이템 쓰기 { id: scope|step|double, tile(망원경으로 볼 칸) } → state + result { used }
-//   practice       개인 연습 방(mode practice): 설정(문제 범위·난이도·바꾸기 허용·한 판 시간) + 내 지난 기록
-//   practice_save  개인 연습 한 판 결과 { pack, lv, secs, correct, wrong, score, bot } (판은 학생 기기에서만 돌고, 결과만 남김)
+//   practice       해적 도전 방(mode practice): 설정(문제 범위·단계·차례로 깨기·범위 바꾸기 허용·한 판 시간) + 내 기록(단계별 별·열린 단계)
+//   practice_save  해적 도전 한 판 결과 { pack, lv(단계 0~9), secs, correct, wrong, score, bot } (판은 학생 기기에서만 돌고, 결과만 남김)
 // 미스터리 상자: 판에서 정한 바다 칸(rules.placeBoxes). 그 칸에 처음 항로를 다 그은 팀이 아이템 하나를 가방에(팀 = 개인·모둠·반).
 //   한 칸 더(step)·정답 2배(double)는 한 번짜리(팀 모두 중 먼저 쓴 한 명이 쓰면 꺼짐), 망원경(scope)은 누른 칸과 둘레의 안개를 걷어요.
 // 채점은 서버에서만 한다(정답은 학생에게 보내지 않음). 같은 칸을 여럿이 동시에 채우면 ver 로 차례를 지킨다.
@@ -15,7 +15,7 @@
 // 반별 경기(class): 학생 팀 = 초대한 선생님 반(islands_classes). 팀 이름은 반 이름(labels), 칸마다 정답 수는 반 인원에 맞춤(mult, rules.classMult).
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
-import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, classMult, cleanAnswer, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
+import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, classMult, cleanAnswer, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach, PIRATE_STAGES, practiceProgress } from "./rules.js";
 import { isRight, makeQuestion, normPack } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
@@ -72,13 +72,13 @@ Deno.serve(async (req: Request) => {
   if (action === "practice" || action === "practice_save") return fail(400, "bad_request", "개인 연습 방이 아니에요.");
 
   async function practice() {
+    // 해적 도전: set = { lv: 선생님이 정한 단계 0~9, climb: 1단계부터 차례로 깨기, free: 학생이 문제 범위를 바꿀 수 있는지 }
     const set = match.practice && typeof match.practice === "object" ? match.practice : {};
-    const lvSet = [0, 1, 2].includes(Number(set.lv)) ? Number(set.lv) : 1;
-    const free = set.free !== false;
+    const lvSet = Number.isInteger(Number(set.lv)) && Number(set.lv) >= 0 && Number(set.lv) < PIRATE_STAGES ? Number(set.lv) : 0;
+    const free = set.free !== false, climb = set.climb !== false;
     const mine = async () => {
-      const { data } = await admin.from("islands_practice_runs").select("correct, won").eq("match_id", match.id).eq("student_id", me).limit(1000);
-      const rows = data ?? [];
-      return { runs: rows.length, wins: rows.filter((x: Any) => x.won).length, best: rows.reduce((a: number, x: Any) => Math.max(a, x.correct), 0) };
+      const { data } = await admin.from("islands_practice_runs").select("lv, correct, score, bot, won").eq("match_id", match.id).eq("student_id", me).limit(2000);
+      return practiceProgress(data ?? [], { climb, lv: lvSet });
     };
     if (action === "practice_save") {
       if (match.status === "ended") return fail(409, "ended", "선생님이 연습 방을 닫았어요. 기록은 남지 않았어요.");
@@ -86,8 +86,11 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (lastRun && Date.now() - new Date(lastRun.created_at).getTime() < PRACTICE_GAP_MS) return fail(429, "too_fast", "잠깐 뒤에 다시 해 주세요.");
       const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
+      const before = await mine();
+      // 단계: 차례로 깨기면 열린 단계까지만, 아니면 선생님이 정한 단계
+      const lv = climb ? int(b.lv, 0, PIRATE_STAGES - 1) : lvSet;
+      if (climb && lv > before.open) return fail(400, "locked", "아직 열리지 않은 단계예요.");
       const pack = free ? (normPack(b.pack) ?? match.pack) : match.pack;
-      const lv = free && [0, 1, 2].includes(Number(b.lv)) ? Number(b.lv) : lvSet;
       const secs = int(b.secs, 0, Math.min(3700, match.minutes * 60 + 30));
       const correct = int(b.correct, 0, Math.min(2000, secs)), wrong = int(b.wrong, 0, Math.min(2000, secs));
       const score = int(b.score, 0, 9999), bot = int(b.bot, 0, 9999);
@@ -96,7 +99,7 @@ Deno.serve(async (req: Request) => {
       if (error) return fail(500, "server_error", "기록을 남기지 못했어요. 다시 해 주세요.");
       return json(req, { ok: true, saved: true, mine: await mine() });
     }
-    return json(req, { ok: true, mode: "practice", status: match.status === "ended" ? "ended" : "open", pack: match.pack, lv: lvSet, free, minutes: match.minutes, mine: await mine() });
+    return json(req, { ok: true, mode: "practice", status: match.status === "ended" ? "ended" : "open", pack: match.pack, lv: lvSet, free, climb, minutes: match.minutes, mine: await mine() });
   }
 
   // 참가: 처음이면 팀을 정한다(경기를 잠그고 한 번만)

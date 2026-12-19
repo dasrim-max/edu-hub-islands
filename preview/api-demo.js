@@ -1,6 +1,7 @@
 // 가짜 서버(브라우저 저장소 localStorage): 교사 api-teacher.js·학생 api-student.js 와 같은 모양. 배포하지 않아요(site/ 밖).
 // 같은 브라우저에서 교사 화면 탭과 학생 화면 탭이 같은 데이터를 봐요. 규칙·문제는 실제와 같은 site/js/rules.js·쌤허브 공통 /shared/quiz.js 를 써요.
 // 서버 함수(supabase/functions/islands-student/index.ts)와 DB 함수(islands_start·islands_join)가 하는 일을 흉내 내요.
+import { practiceProgress } from "../site/js/rules.js";
 import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, classMult, emptyTile, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach } from "../site/js/rules.js";
 import { isRight, makeQuestion, normPack } from "/shared/quiz.js";
 
@@ -43,7 +44,7 @@ export const teacher = {
     if (db.matches.some((m) => m.status !== "ended")) fail("이미 열린 경기가 있어요.", "23505");
     const cls = mode === "class", pr = mode === "practice";
     const m = { id: uid(), teacher_id: ME, code: cls ? "K7M2QX" : null, mode, groups: mode === "solo" || cls || pr ? null : groups, names: mode === "solo" || cls || pr ? [] : names, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null,
-      practice: pr ? { lv: practice?.lv ?? 1, free: practice?.free !== false } : null };
+      practice: pr ? { lv: practice?.lv ?? 0, climb: practice?.climb !== false, free: practice?.free !== false } : null };
     db.matches.push(m);
     if (cls) (db.classes ||= []).push({ match_id: m.id, team: 0, label: "2학년 3반", teacher_id: ME });
     save(); return m;
@@ -250,28 +251,30 @@ export function botTick() {
   save();
 }
 
-/** 시안: 개인 연습 방 서버 함수(practice·practice_save) 흉내 → me.call 로 씀 */
+/** 시안: 해적 도전 방 서버 함수(practice·practice_save) 흉내 → me.call 로 씀 */
 export function practiceCall(studentId, body) {
   sync();
   const m = matchOf(body.content_id) || db.matches.find((x) => x.mode === "practice" && x.status !== "ended");
-  if (!m || m.mode !== "practice") fail("개인 연습 방이 아니에요.");
-  const rs = (db.runs ||= []).filter((r) => r.match_id === m.id && r.student_id === studentId);
-  const mine = () => { const l = db.runs.filter((r) => r.match_id === m.id && r.student_id === studentId); return { runs: l.length, wins: l.filter((r) => r.won).length, best: l.reduce((a, r) => Math.max(a, r.correct), 0) }; };
+  if (!m || m.mode !== "practice") fail("해적 도전 방이 아니에요.");
+  db.runs ||= [];
+  const set = m.practice || {}, climb = set.climb !== false, lvSet = set.lv ?? 0;
+  const mine = () => practiceProgress(db.runs.filter((r) => r.match_id === m.id && r.student_id === studentId), { climb, lv: lvSet });
   if (body.action === "practice_save") {
     if (m.status === "ended") fail("선생님이 연습 방을 닫았어요. 기록은 남지 않았어요.");
-    const free = m.practice?.free !== false;
-    db.runs.push({ id: db.runs.length + 1, match_id: m.id, student_id: studentId, pack: free ? body.pack : m.pack, lv: free ? body.lv : m.practice.lv, secs: body.secs, correct: body.correct, wrong: body.wrong, score: body.score, bot: body.bot, won: body.score > body.bot, created_at: new Date().toISOString() });
-    save(); void rs;
+    const lv = climb ? body.lv : lvSet;
+    if (climb && lv > mine().open) fail("아직 열리지 않은 단계예요.");
+    db.runs.push({ id: db.runs.length + 1, match_id: m.id, student_id: studentId, pack: set.free !== false ? body.pack : m.pack, lv, secs: body.secs, correct: body.correct, wrong: body.wrong, score: body.score, bot: body.bot, won: body.score > body.bot, created_at: new Date().toISOString() });
+    save();
     return { ok: true, saved: true, mine: mine() };
   }
-  return { ok: true, mode: "practice", status: m.status === "ended" ? "ended" : "open", pack: m.pack, lv: m.practice?.lv ?? 1, free: m.practice?.free !== false, minutes: m.minutes, mine: mine() };
+  return { ok: true, mode: "practice", status: m.status === "ended" ? "ended" : "open", pack: m.pack, lv: lvSet, climb, free: set.free !== false, minutes: m.minutes, mine: mine() };
 }
-/** 시안: 개인 연습 결과 넣기 */
+/** 시안: 해적 도전 결과 넣기(학생마다 몇 단계씩 깸) */
 export function fakeRuns(n = 4) {
   sync();
   const m = db.matches.find((x) => x.mode === "practice");
   if (!m) return;
   db.runs ||= [];
-  STUDENTS.slice(1, 1 + n).forEach((s, i) => { for (let k = 0; k <= i % 3; k++) { const c = 8 + ((i * 5 + k * 3) % 12); db.runs.push({ id: db.runs.length + 1, match_id: m.id, student_id: s.id, pack: m.pack, lv: (i + k) % 3, secs: m.minutes * 60, correct: c, wrong: (i + k) % 5, score: c - 2, bot: 9, won: c - 2 > 9, created_at: new Date(Date.now() - (i * 3 + k) * 60000).toISOString() }); } });
+  STUDENTS.slice(1, 1 + n).forEach((s, i) => { for (let k = 0; k <= i % 4 + 1; k++) { const c = 8 + ((i * 5 + k * 3) % 12), bot = 4 + k * 2, score = k <= i % 4 ? bot + 1 + ((i + k) % 6) : bot - 2; db.runs.push({ id: db.runs.length + 1, match_id: m.id, student_id: s.id, pack: m.pack, lv: Math.min(k, 9), secs: m.minutes * 60, correct: c, wrong: (i + k) % 5, score, bot, won: score > bot, created_at: new Date(Date.now() - (i * 9 + 9 - k) * 60000).toISOString() }); } });
   save();
 }

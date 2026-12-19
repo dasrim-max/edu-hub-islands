@@ -1,10 +1,11 @@
 // 교사 첫 화면(세 칸): 왼쪽 경기 설정, 가운데 만든 경기(이름·시작 단추)와 지난 경기, 오른쪽 바다 그림.
 // 교사마다 열린 경기는 하나만(학생이 "앱 전체"로 들어오면 그 경기로 가요).
-import { h, fill, MODES, LEVELS, levelOf, MINUTES, MIN_MINUTES, MAX_MINUTES, okMinutes, modeOf, when, friendly, fillNames, teamName, QUIZ_GRADES } from "./common.js";
+import { h, fill, MODES, MINUTES, MIN_MINUTES, MAX_MINUTES, okMinutes, modeOf, when, friendly, fillNames, teamName, QUIZ_GRADES } from "./common.js";
 import { normPack, packLabel } from "/shared/quiz.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
 import { local } from "/shared/local.js";
+import { PIRATES, stageText } from "./pirates.js";
 
 const store = local("islands");
 
@@ -25,8 +26,9 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   let ownTime = !MINUTES.includes(minutes);   // 경기 시간 직접 입력
   let pack = normPack(saved.pack);   // 문제 범위(쌤허브 공통 문제 만들기). 고른 것이 없으면 null → 경기 만들기 단추를 막아요
   const savedPr = saved.practice || saved;   // "같은 설정으로 새 연습 방"이면 그 방의 설정
-  let lv = LEVELS.some((x) => x.id === savedPr.lv) ? savedPr.lv : 1;    // 개인 연습: 컴퓨터 난이도
-  let free = savedPr.free !== false;                                  // 개인 연습: 학생이 난이도·범위를 바꿀 수 있는지
+  let lv = Number.isInteger(savedPr.lv) && savedPr.lv >= 0 && savedPr.lv < PIRATES.length ? savedPr.lv : 0;   // 해적 도전: 선생님이 정한 단계(한 단계만일 때)
+  let climb = savedPr.climb !== false;                                 // 해적 도전: 1단계부터 차례로 깨기
+  let free = savedPr.free !== false;                                   // 해적 도전: 학생이 문제 범위를 바꿀 수 있는지
   const seg = (label, list, now, text, set) => h("div", { class: "isl-seg", role: "radiogroup", "aria-label": label }, list.map((v) =>
     h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-h-${label}`, value: v, checked: v === now, onchange: () => set(v) }), h("span", { text: text(v) }))));
   // 경기 시간: 3·5·10·15·20분 단추, 또는 마지막 칸에 직접 넣기(1~60분). 칸에 쓰면 단추 선택이 풀려요
@@ -47,7 +49,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   setOwn(ownTime);
   const timeBox = timeSeg;
   // 참여 방식: 맨 위 탭(개인별 · 모둠별 · 반별). 모둠별은 아래에서 랜덤 / 선생님이 정하기
-  const TABS = [{ id: "solo", label: "개인별" }, { id: "group", label: "모둠별" }, { id: "class", label: "반별" }, { id: "practice", label: "개인 연습" }];
+  const TABS = [{ id: "solo", label: "개인별" }, { id: "group", label: "모둠별" }, { id: "class", label: "반별" }, { id: "practice", label: "해적 도전" }];
   const tabOf = (m) => (m === "random" || m === "pick" ? "group" : m);
   let groupWay = mode === "pick" ? "pick" : "random";
   const modeBox = h("div", { class: "isl-seg isl-home__tabs", role: "radiogroup", "aria-label": "참여 방식" }, TABS.map((x) =>
@@ -58,11 +60,15 @@ export async function mountList({ root, api, onOpen, preset = null }) {
       onchange: () => { groupWay = id; mode = id; sync(); } }), h("span", { text: label }))));
   const modeHint = h("p", { class: "isl-hint isl-home__hint" });
   const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), h("div", { class: "isl-home__grow" }, seg("모둠 수", [2, 3, 4, 5, 6, 7, 8], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox));
-  // 개인 연습: 컴퓨터 난이도 + 학생이 바꿀 수 있는지(모둠 줄과 같은 자리 — 탭을 바꿔도 패널 크기 그대로)
-  const freeBox = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "학생이 바꾸기" }, [[true, "학생이 난이도·범위 바꾸기 허용"], [false, "선생님이 정한 대로"]].map(([v, label]) =>
+  // 해적 도전: 도전 방식(차례로 깨기 / 한 단계만 + 단계 고르기) + 학생이 범위를 바꿀 수 있는지(모둠 줄과 같은 자리 — 탭을 바꿔도 패널 크기 그대로)
+  const stageSel = h("select", { class: "ss-select isl-home__stage", "aria-label": "도전할 단계", disabled: climb, onchange: () => { lv = Number(stageSel.value); } },
+    PIRATES.map((p, i) => h("option", { value: String(i), selected: i === lv, text: stageText(i) })));
+  const climbBox = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "도전 방식" }, [[true, "1단계부터 차례로 깨기"], [false, "한 단계만"]].map(([v, label]) =>
+    h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-climb", value: String(v), checked: v === climb, onchange: () => { climb = v; stageSel.disabled = climb; } }), h("span", { text: label }))));
+  const freeBox = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "학생이 문제 범위 바꾸기" }, [[true, "학생이 범위 바꾸기 허용"], [false, "선생님 범위만"]].map(([v, label]) =>
     h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-free", value: String(v), checked: v === free, onchange: () => { free = v; } }), h("span", { text: label }))));
-  const practiceRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "컴퓨터 난이도" }),
-    h("div", { class: "isl-home__grow" }, seg("컴퓨터 난이도", LEVELS.map((x) => x.id), lv, (n) => levelOf(n).label, (n) => { lv = n; }), freeBox));
+  const practiceRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "해적 단계 · 문제 범위 바꾸기" }),
+    h("div", { class: "isl-home__grow" }, climbBox, stageSel, freeBox));
   const quizLegend = h("legend");
   const timeLegend = h("legend");
   const quizBox = h("div", { class: "isl-home__quiz" });
@@ -77,7 +83,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     classHint.hidden = mode !== "class"; modeHint.textContent = modeOf(mode).hint;
     quizLegend.textContent = pr ? "문제 범위(학생 기본값) · 학년·단원·차시" : "문제 범위 · 학년·단원·차시";
     timeLegend.textContent = pr ? "한 판 시간" : "경기 시간";
-    okBtn.textContent = pr ? "연습 방 만들기" : "경기 만들기";
+    okBtn.textContent = pr ? "해적 도전 방 만들기" : "경기 만들기";
   }
   sync();
   // 항목 사이 연한 회색 줄: 패널 높이가 화면에 맞춰 늘어나면 줄이 빈 곳 가운데에 오도록 따로 둬요
@@ -113,20 +119,20 @@ export async function mountList({ root, api, onOpen, preset = null }) {
       done.length ? h("ul", { class: "isl-cards isl-home__done" }, done.map(card)) : null);
   }
   const title = (m, mine) => `${modeOf(m.mode).label}${m.groups ? ` · ${m.groups}모둠` : ""}${m.mode === "class" && !mine ? " · 함께하는 반" : ""}`;
-  /** "컴퓨터 보통 · 학생이 바꿀 수 있음" */
-  const practiceText = (m) => `컴퓨터 ${levelOf(m.practice?.lv).label} · ${m.practice?.free === false ? "선생님이 정한 대로" : "학생이 바꿀 수 있음"}`;
+  /** "1단계부터 차례로 · 학생이 범위 바꿀 수 있음" */
+  const practiceText = (m) => `${m.practice?.climb === false ? `${stageText(m.practice?.lv)}만` : "1단계부터 차례로"} · ${m.practice?.free === false ? "선생님 범위만" : "학생이 범위 바꿀 수 있음"}`;
   /** 만든(열린) 경기: 이름 크게 + 시작 단추 */
   function bigCard(m) {
     const mine = !m.teacher_id || m.teacher_id === api.uid;
     const running = m.status === "running";
     const pr = m.mode === "practice";
     return h("li", { class: "isl-box isl-home__game" },
-      h("span", { class: `ss-badge ${running || pr ? "ss-badge--live" : "ss-badge--on"}`, text: pr ? "연습 방 열림" : running ? "진행 중" : "학생 기다리는 중" }),
+      h("span", { class: `ss-badge ${running || pr ? "ss-badge--live" : "ss-badge--on"}`, text: pr ? "해적 도전 방 열림" : running ? "진행 중" : "학생 기다리는 중" }),
       h("p", { class: "isl-home__name", text: title(m, mine) }),
       m.mode === "class" && m.code ? h("p", { class: "isl-home__code" }, h("span", { class: "isl-hint", text: "학년 코드" }), h("b", { text: m.code })) : null,
       m.groups && m.names?.length ? h("p", { class: "isl-card__meta", text: Array.from({ length: m.groups }, (_, t) => teamName(m.names, t)).join(" · ") }) : null,
       pr ? h("p", { class: "isl-card__meta", text: practiceText(m) }) : null,
-      h("p", { class: "isl-card__meta", text: `${pr ? "한 판 " : ""}${m.minutes}분 · ${packLabel(m.pack)} · ${pr ? "연습한 학생" : "참가"} ${m.players}명` }),
+      h("p", { class: "isl-card__meta", text: `${pr ? "한 판 " : ""}${m.minutes}분 · ${packLabel(m.pack)} · ${pr ? "도전한 학생" : "참가"} ${m.players}명` }),
       h("button", { class: "ss-btn ss-btn--main isl-home__go", type: "button", text: pr ? "학생 초대 · 결과 보기" : running ? "진행 화면 보기" : "학생 초대하고 시작", onclick: () => onOpen(m.id) }),
       mine ? h("button", { class: "ss-btn ss-btn--sm ss-btn--ghost", type: "button", text: "지우기", onclick: () => remove(m) }) : null);
   }
@@ -136,7 +142,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
       h("button", { class: "isl-card__main", type: "button", onclick: () => onOpen(m.id) },
         h("span", { class: "isl-card__title", text: title(m, mine) }),
         h("span", { class: "isl-card__meta", text: `${when(m.created_at)} · ${m.minutes}분 · ${packLabel(m.pack)}` }),
-        h("span", { class: "isl-card__meta", text: `${m.mode === "practice" ? "연습한 학생" : "참가"} ${m.players}명 · 맞힌 정답 ${m.correct}개` })),
+        h("span", { class: "isl-card__meta", text: `${m.mode === "practice" ? "도전한 학생" : "참가"} ${m.players}명 · 맞힌 정답 ${m.correct}개` })),
       mine ? h("span", { class: "isl-card__acts" },
         h("button", { class: "ss-btn ss-btn--sm ss-btn--danger", type: "button", text: "지우기", "aria-label": `${when(m.created_at)} 경기 지우기`, onclick: () => remove(m) })) : null);
   }
@@ -172,8 +178,8 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     okBtn.disabled = true;
     try {
       const noNames = mode === "solo" || mode === "class" || mode === "practice";
-      await api.createMatch({ mode, groups, pack: p, minutes, names: noNames ? [] : fillNames([], groups), practice: mode === "practice" ? { lv, free } : null });   // 모둠 이름은 자동, 대기 화면에서 바꿔요
-      store.set("last", { mode, groups, pack: p, minutes, lv, free });
+      await api.createMatch({ mode, groups, pack: p, minutes, names: noNames ? [] : fillNames([], groups), practice: mode === "practice" ? { lv, climb, free } : null });   // 모둠 이름은 자동, 대기 화면에서 바꿔요
+      store.set("last", { mode, groups, pack: p, minutes, lv, climb, free });
       await load();
       midEl.querySelector(".isl-home__go")?.focus();
     } catch (e) { fill(err, errorBox(e.message || friendly(e))); }

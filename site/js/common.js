@@ -19,15 +19,8 @@ export const MODES = [
   { id: "random", label: "랜덤 모둠경기", hint: "모둠 수만 정하면 들어온 학생을 모둠에 고르게 나눠요. 모둠 점수만 보여요." },
   { id: "pick", label: "모둠경기 (선생님이 모둠 정하기)", hint: "학생 명단에서 모둠을 직접 짜요. 정하지 않은 학생은 사람이 적은 모둠으로 가요. 모둠 점수만 보여요." },
   { id: "class", label: "반별 경기", hint: "같은 학교 여러 반이 한 바다에서 동시에 겨뤄요. 학년 코드를 다른 반 선생님께 알려 주면 그 반이 들어와요. 반 인원에 맞춰 정답 수를 조절해요." },
-  { id: "practice", label: "개인 연습", hint: "학생이 저마다 컴퓨터와 겨뤄요. 학생 초대 QR로 들어와 범위를 확인하고 바로 시작해요. 결과는 연습 방 화면에 모여요." },
+  { id: "practice", label: "해적 도전", hint: "학생이 저마다 해적과 겨뤄 1단계 막내 선원부터 10단계 전설의 대선장까지 깨 나가요. 학생 초대 QR로 들어와요. 결과는 해적 도전 방 화면에 모여요." },
 ];
-/** 개인 연습 컴퓨터 난이도(0 쉬움 · 1 보통 · 2 어려움) */
-export const LEVELS = [
-  { id: 0, label: "쉬움", tip: "천천히 넓혀요" },
-  { id: 1, label: "보통", tip: "나와 비슷해요" },
-  { id: 2, label: "어려움", tip: "빠르고 정확해요" },
-];
-export const levelOf = (lv) => LEVELS.find((x) => x.id === Number(lv)) || LEVELS[1];
 export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
 export const MINUTES = [3, 5, 10, 15, 20];
 /** 선생님이 직접 넣는 경기 시간(분): 1~60 (DB islands_matches.minutes 도 같은 범위) */
