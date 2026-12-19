@@ -2,7 +2,7 @@
 // 학생 이름은 nameOf(이 컴퓨터의 실명 표, 없으면 "7번 · 파란고래"). 모둠경기는 모둠 점수만 순위에 보여요.
 import { h, fill, modeOf, clock, friendly, teamName, fillNames, NAME_MAX, when } from "./common.js";
 import { packLabel } from "/shared/quiz.js";
-import { generateMap, scores, ranking, MAX_TEAMS, placeBoxes, boxesLeft, practiceProgress, starsOf } from "./rules.js";
+import { fairMap, scores, ranking, MAX_TEAMS, placeBoxes, boxesLeft, practiceProgress, starsOf } from "./rules.js";
 import { pirateImg, stageText } from "./pirates.js";
 import { createBoard, teamClass, seenByAny } from "./board.js";
 import { tilesFromRows } from "./api-teacher.js";
@@ -67,7 +67,9 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       startBtn.disabled = true;
       const teams = match.mode === "solo" ? Math.min(MAX_TEAMS, Math.max(...players.map((p) => p.team)) + 1 + SOLO_SPARE) : match.groups;
       const seed = Math.floor(Math.random() * 2 ** 31);
-      try { await api.start(match.id, generateMap({ teams, solo: match.mode === "solo", seed })); await reload(); }
+      // 항구: 들어온 학생(모둠)끼리 고르게 벌려 놓고, 항구마다 가까운 섬이 비슷한 판을 골라요
+      const inPlay = match.mode === "solo" ? [...new Set(players.map((p) => p.team))] : [...Array(teams).keys()];
+      try { await api.start(match.id, fairMap({ teams, solo: match.mode === "solo", seed, used: match.mode === "solo" ? inPlay : null }, inPlay)); await reload(); }
       catch (e) { startBtn.disabled = false; fill(err, errorBox(e.message || friendly(e))); }
     });
 
@@ -118,7 +120,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       fill(err);
       if (classes.length < 2) { fill(err, errorBox("반이 두 개 이상 들어와야 시작할 수 있어요. 학년 코드를 다른 반 선생님께 알려 주세요.")); return; }
       startBtn.disabled = true;
-      try { await api.start(match.id, generateMap({ teams: classes.length, solo: false, seed: Math.floor(Math.random() * 2 ** 31) })); await reload(); }
+      try { await api.start(match.id, fairMap({ teams: classes.length, solo: false, seed: Math.floor(Math.random() * 2 ** 31) }, [...classes.keys()])); await reload(); }
       catch (e) { startBtn.disabled = false; fill(err, errorBox(e.message || friendly(e))); }
     });
     leaveBtn?.addEventListener("click", async () => {

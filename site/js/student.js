@@ -3,7 +3,7 @@
 // 글자 20px 이상·터치 52px 이상은 CSS(.isl-stu)에서. 학생 이름은 me.label·labelFor 만(실명을 적는 칸 없음).
 // 모둠경기는 모둠 점수만 보여 줘요(개인 점수·순위 없음).
 import { h, fill, stat, ACT_TEXT, clock, teamName } from "./common.js";
-import { tileName } from "./rules.js";
+import { tileName, SEA, VORTEX } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { tilesFromView } from "./api-student.js";
 import { ITEMS, ITEM_READY } from "./turn-core.js";
@@ -30,6 +30,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
   let map = null;           // 판 모양(처음 한 번)
   let offset = 0;           // 서버 시계 - 이 기기 시계
   let picked = -1;          // 고른 칸
+  let shipAt = -1;          // 내 배: 내가 마지막으로 정답을 낸 칸(처음엔 우리 항구)
   let box = null;           // 답 입력칸(공통 mountAnswer: 정수·소수·분수·두 칸)
   let boxKey = "";          // 입력칸을 만든 문제(번호·형식)
   let busy = false;         // 답 보내는 중
@@ -73,13 +74,13 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
   const myTeam = () => last?.me?.team ?? 0;
   const st = () => (last?.tiles ? tilesFromView(last.tiles, myTeam(), Date.now()) : []);
   const solo = () => last?.mode === "solo" || last?.mode === "practice";   // 개인 경기·해적 도전(개인 연습)
-  const teamText = () => (solo() ? "★ 나" : tn(myTeam()));
+  const teamText = () => (solo() ? (me?.label ? `★ 나 · ${me.label}` : "★ 나") : tn(myTeam()));   // 선생님 화면(TV)의 이름 띠와 이어 볼 수 있게 별명도
 
   function apply(s) {
     note.hidden = true;
     if (s.mode === "practice" && s.status === "open") { poll?.stop(); onPractice?.(s); return; }   // 개인 연습 방: 연습 화면이 맡아요
     last = s;
-    if (s.map) map = s.map;
+    if (s.map) { if (map && s.map.seed !== map.seed) shipAt = -1; map = s.map; }   // 새 판이면 배는 다시 항구에서
     if (typeof s.now === "number") offset = s.now - Date.now();
     if (s.fx) armed = { step: !!s.fx.step, double: !!s.fx.double };
     if (s.status === "lobby") return showLobby(s);
@@ -165,7 +166,8 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
 
   function redraw() {
     if (!map || !last?.tiles) return;
-    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), boxes: last.boxes || [], extend: armed.step, teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)), mult: Number(last?.mult) > 0 ? Number(last.mult) : 1 });
+    const home = map.homes[myTeam()] ?? -1;
+    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), ship: shipAt >= 0 ? shipAt : home, labels: home >= 0 ? [{ team: myTeam(), text: solo() ? "★ 나" : `★ ${tn(myTeam())}`, me: true }] : [], boxes: last.boxes || [], extend: armed.step, teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)), mult: Number(last?.mult) > 0 ? Number(last.mult) : 1 });
     actions = r.actions;
     showTarget();
   }
@@ -231,6 +233,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
       const kind = r.kind;
       apply(s);
       const itemName = (id) => ITEMS.find((x) => x.id === id)?.name || "";
+      if (r.right && r.done && r.applied !== false && !r.late && !r.stale && picked >= 0 && (map.k[picked] === SEA || map.k[picked] === VORTEX)) shipAt = picked;   // 바다·항로를 다 연 칸으로만 내 배가 간다(섬·안개 위에는 가지 않음)
       if (r.late) say("경기가 끝났어요.");
       else if (r.found) { say(`유리병 편지를 열었어요! ${itemName(r.found)} 아이템을 얻었어요`, "win"); picked = -1; redraw(); }
       else if (r.stale) say("문제가 바뀌었어요. 새 문제를 풀어요.");

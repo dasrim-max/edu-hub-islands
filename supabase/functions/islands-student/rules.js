@@ -63,10 +63,30 @@ const NAMES = ["고래섬", "진주섬", "산호섬", "별섬", "달섬", "소�
   "새벽섬", "안개섬", "바위섬", "동백섬", "수박섬", "감귤섬", "오리섬", "펭귄섬", "해마섬", "불가사리섬", "문어섬", "참새섬"];
 
 /**
+ * 항구마다 가까운 섬 칸(거리 4 안) 수의 차이: 작을수록 공평한 판. teamsInPlay = 지금 쓰는 팀 번호들
+ */
+export function homeSpread(map, teamsInPlay) {
+  const g = grid(map.R);
+  const counts = teamsInPlay.map((t) => { const x = map.homes[t]; return x === undefined ? 0 : map.k.reduce((n, kind, i) => n + (kind === LAND && g.dist(i, x) <= 4 ? 1 : 0), 0); });
+  return counts.length ? Math.max(...counts) - Math.min(...counts) : 0;
+}
+/** 여러 번 만들어 보고 항구마다 가까운 섬이 가장 고른 판을 고름(같은 seed 면 같은 판) */
+export function fairMap(opts, teamsInPlay, tries = 24) {
+  let best = null, bestScore = Infinity;
+  for (let k = 0; k < tries; k++) {
+    const m = generateMap({ ...opts, seed: (opts.seed + k * 7919) % 2 ** 31 });
+    const sc = homeSpread(m, teamsInPlay);
+    if (sc < bestScore) { best = m; bestScore = sc; }
+    if (sc <= 1) break;
+  }
+  return best;
+}
+
+/**
  * 새 판 만들기. teams = 팀(항구) 수. 돌려주는 값은 DB(islands_matches.map)에 그대로 저장한다.
  * { v:1, R, seed, k:[칸 종류], h:[높이 0~3], i:[섬 번호 또는 -1], islands:[{ name, size, tiles }], homes:[칸 번호] }
  */
-export function generateMap({ teams, solo = false, seed = 1, grow: more = 0 }) {
+export function generateMap({ teams, solo = false, seed = 1, grow: more = 0, used = null }) {
   teams = Math.max(1, Math.min(MAX_TEAMS, teams | 0));
   const R = mapRadius(teams, solo, more), g = grid(R), n = g.cells.length, rnd = rng(seed);
   const k = new Array(n).fill(SEA), h = new Array(n).fill(0), isl = new Array(n).fill(-1);
@@ -81,6 +101,16 @@ export function generateMap({ teams, solo = false, seed = 1, grow: more = 0 }) {
     const step = ring.length / take, off = Math.floor(rnd() * ring.length);
     for (let t = 0; t < take; t++) homes.push(ring[(off + Math.round(t * step)) % ring.length]);
     left -= take;
+  }
+  // 개인 경기: 지금 들어온 학생(used = 팀 번호들)의 항구를 먼저 고르게 벌려 놓고, 늦게 오는 학생 몫(남는 항구)은 그 사이에(2026-12-19, 한쪽에 몰리지 않게)
+  if (Array.isArray(used) && used.length && used.length < homes.length) {
+    const T = homes.length, u = [...new Set(used.filter((t) => Number.isInteger(t) && t >= 0 && t < T))].sort((a, b) => a - b);
+    const pick = new Set(u.map((_, j) => Math.round((j * T) / u.length) % T));
+    const slots = [...pick], rest = homes.map((_, i) => i).filter((i) => !pick.has(i));
+    const old = homes.slice(), next = new Array(T);
+    u.forEach((t, j) => { next[t] = old[slots[j]]; });
+    for (let t = 0; t < T; t++) if (next[t] === undefined) next[t] = old[rest.shift()];
+    homes.splice(0, T, ...next);
   }
   const harbor = new Set();   // 항구 바로 둘레는 늘 바다(항로가 나갈 길)
   homes.forEach((x) => { k[x] = HOME; g.nb[x].forEach((y) => harbor.add(y)); });

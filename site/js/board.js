@@ -205,7 +205,7 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
    * opts: { map, st, team (null = 교사), picked, labels, now, focusAll, nameOf(팀 → "햇살 모둠"), boxes(유리병 편지 칸, 차례 경기), extend(한 칸 더), zoom(1 = 보이는 곳에 맞춤, 1.3 = 30% 더 멀리서) }
    * 돌려주는 값: { actions: 칸마다 할 수 있는 일(학생 화면) }
    */
-  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false, reveal = null, mult = 1 }) {
+  function draw({ map, st, team = null, picked = -1, labels = [], now = Date.now(), focusAll = false, teams = map.homes.length, zoom = 1, nameOf = (t) => `${t + 1}모둠`, boxes = [], extend = false, reveal = null, mult = 1, ship = -1 }) {
     const { g, pos, order } = geometry(map.R);
     const n = g.cells.length;
     const student = team !== null && team !== undefined;
@@ -213,13 +213,13 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     const seen = !student && reveal ? seenByAny(map, st, reveal) : null;   // 교사: 찾아낸 곳만
     const boxSet = new Set(boxes);
     const acts = student ? st.map((_, i) => actionFor(map, st, team, i, now, view, mult)) : null;   // mult: 반별 경기 정답 수 맞추기
-    const key = JSON.stringify([map.seed, map.R, zoom, mult, boxes, extend, team, picked, labels, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind), seen ? seen.join("") : ""]);
+    const key = JSON.stringify([map.seed, map.R, zoom, mult, boxes, extend, team, picked, labels, ship, teams, st.map((t) => [t.o, t.l, t.g > now, t.p, t.rt.length, t.rt.includes(team), t.sn.includes(team)]), acts?.map((a) => a.kind), seen ? seen.join("") : ""]);
     if (key === lastKey) return { actions: acts };
     lastKey = key;
     lastTeams = teams;
 
     const frag = document.createDocumentFragment();
-    const shown = [], tagLayer = [];
+    const shown = [], tagLayer = [], shipLayer = [];
     const labelOf = new Map(labels.map((x) => [map.homes[x.team], x]));
     for (const i of order) {
       // 판 밖: 폭풍우 너머 섬·대륙. 교사 화면 진행 중(seen)에는 섬처럼 보여 헷갈리니 폭풍 바다만
@@ -285,10 +285,11 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
         if (land && !fog && kind === LAND) rivalsOf(t, team).slice(0, 3).forEach(([rt, n], j) => gEl.append(prog(n, x - 18 - j * 26, top - 14, rt)));
       }
       const lab = labelOf.get(i);
-      if (lab) tagLayer.push(tag(lab.text, x, top + S * K * 0.72, lab.team));   // 모둠 이름표: 항구 땅 앞쪽에 붙인 리본, 맨 위 층(다른 칸에 가려지지 않게)
+      if (lab) tagLayer.push(tag(lab.text, x, top + S * K * 0.72, lab.team, lab.me));
+      if (i === ship && student) shipLayer.push(boat(x + S * 0.5, top - 6, team));   // 내 배: 내가 마지막으로 간 칸(처음엔 항구)   // 모둠 이름표: 항구 땅 앞쪽에 붙인 리본, 맨 위 층(다른 칸에 가려지지 않게)
       frag.append(gEl);
     }
-    frag.append(...tagLayer);
+    frag.append(...shipLayer, ...tagLayer);
     svg.replaceChildren(defs, frag);
     if (picked >= 0 && acts) {
       const rv = map.k[picked] === LAND && view.known[picked] ? rivalsOf(st[picked], team) : [];
@@ -306,13 +307,25 @@ export function createBoard({ host, onPick, label = "섬 개척 바다" }) {
     return t;
   }
   /** 모둠 이름표(리본 띠): (x, y) 가 띠 가운데. 항구 땅 앞쪽 가장자리에 붙는다 */
-  function tag(text, x, y, team) {
+  function tag(text, x, y, team, me = false) {
     const w = Math.max(44, text.length * 13 + 16), hh = 22, t = y - hh / 2, b = y + hh / 2;
     const tail = (s) => { const o = x + s * (w / 2 - 5), e = x + s * (w / 2 + 10), m = x + s * (w / 2 + 4);
       return `${f(o)},${f(t + 5)} ${f(e)},${f(t + 5)} ${f(m)},${f(y + 2.5)} ${f(e)},${f(b + 5)} ${f(o)},${f(b + 5)}`; };
-    return el("g", { class: `isl-tag ${teamClass(team)}`, "aria-hidden": "true" },
+    return el("g", { class: `isl-tag${me ? " isl-tag--me" : ""} ${teamClass(team)}`, "aria-hidden": "true" },
       el("polygon", { class: "isl-tag__tail", points: tail(-1) }), el("polygon", { class: "isl-tag__tail", points: tail(1) }),
       el("rect", { x: f(x - w / 2), y: f(t), width: f(w), height: hh, rx: 4 }), txt(text, x, y + 5, 13.5));
+  }
+  /** 내 배(학생 화면): 내 색 돛을 단 작은 배, (x, y) 가 배 바닥 가운데. 살짝 흔들림(움직임 줄이기 설정이면 멈춤) */
+  function boat(x, y, team) {
+    const P = (pts) => pts.map(([a, b]) => `${f(x + a)},${f(y + b)}`).join(" ");
+    return el("g", { class: `isl-boat ${teamClass(team)}`, "aria-hidden": "true" },
+      el("g", { class: "isl-boat__rock" },
+        el("ellipse", { class: "isl-boat__wake", cx: f(x), cy: f(y + 3), rx: 22, ry: 5 }),
+        el("polygon", { class: "isl-boat__hull", points: P([[-20, -8], [20, -8], [13, 3], [-13, 3]]) }),
+        el("rect", { class: "isl-boat__mast", x: f(x - 1.5), y: f(y - 40), width: 3, height: 33 }),
+        el("polygon", { class: "isl-boat__sail", points: P([[1.5, -39], [1.5, -12], [19, -14]]) }),
+        el("polygon", { class: "isl-boat__sail isl-boat__sail--b", points: P([[-1.5, -35], [-1.5, -12], [-15, -13]]) }),
+        el("polygon", { class: "isl-boat__flag", points: P([[1.5, -40], [12, -44], [1.5, -48]]) })));
   }
   function prog(n, x, y, rival = null) {
     return el("g", { class: `isl-prog${rival === null ? "" : ` isl-prog--rival ${teamClass(rival)}`}`, "aria-hidden": "true" },

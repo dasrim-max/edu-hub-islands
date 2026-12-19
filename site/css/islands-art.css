@@ -118,3 +118,17 @@
 .isl-pic--fish { opacity: .55; }
 .isl-pic--glint { opacity: .9; }
 .isl-pic--fogA, .isl-pic--fogB { opacity: .96; }
+
+/* ── 학생 화면 "나" 표시(2026-12-19 시안): 내 항구 이름 띠는 금색 테두리 + ★, 내 배(내 색 돛) ── */
+.isl-tag--me rect { stroke: #ffd54a; stroke-width: 3.5; }
+.isl-tag--me .isl-tag__tail { stroke: #ffd54a; }
+.isl-boat { filter: url(#isl-f-shadow); pointer-events: none; }
+.isl-boat__wake { fill: #ffffff; opacity: .55; }
+.isl-boat__hull { fill: #8a5a2b; stroke: #4a2f14; stroke-width: 1.6; stroke-linejoin: round; }
+.isl-boat__mast { fill: #4a2f14; }
+.isl-boat__sail { fill: #fffaf0; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; }
+.isl-boat__sail--b { fill: currentColor; stroke: #fffaf0; stroke-width: 1.4; }
+.isl-boat__flag { fill: #ffd54a; stroke: #b88a00; stroke-width: 1; }
+.isl-boat__rock { transform-box: fill-box; transform-origin: 50% 100%; animation: isl-boat-rock 2.6s ease-in-out infinite; }
+@keyframes isl-boat-rock { 0%, 100% { transform: rotate(-3deg) translateY(0); } 50% { transform: rotate(3deg) translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) { .isl-boat__rock { animation: none; } }

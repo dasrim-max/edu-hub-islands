@@ -449,3 +449,18 @@ test("체험판 모둠 태블릿 경기: PC 판 → 태블릿 화면 상태, 일
   assert.equal(g.over, true); assert.equal(g.snapshot().status, "ended", "선생님이 끝내면 바로 끝");
   assert.equal(g.snapshot().tm[0].q, null);
 });
+
+test("시작 항구: 개인전에 들어온 학생들의 항구는 판에 고르게 흩어지고, 가까운 섬 양도 비슷하다", () => {
+  const ang = (m: any, x: number) => { const c = R.grid(m.R).cells[x]; return Math.atan2(1.5 * c.r, Math.sqrt(3) * (c.q + c.r / 2)); };
+  for (const [teams, n] of [[8, 4], [10, 6], [7, 3], [6, 2]]) {
+    const used = [...Array(n).keys()];
+    for (const seed of [1, 42, 777, 123456]) {
+      const m = R.fairMap({ teams, solo: true, seed, used }, used);
+      const a = used.map((t) => ang(m, m.homes[t])).sort((x, y) => x - y);
+      const gaps = a.map((v, i) => ((i ? v - a[i - 1] : v - a[n - 1] + 2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI));
+      assert.ok(Math.min(...gaps) > (2 * Math.PI / n) * 0.5, `${teams}칸 ${n}명 seed ${seed}: 항구가 한쪽에 몰리지 않는다`);
+      assert.ok(R.homeSpread(m, used) <= 3, "항구 가까운 섬 칸 수 차이가 작다");
+      assert.deepEqual(R.fairMap({ teams, solo: true, seed, used }, used), m, "같은 seed 면 같은 판");
+    }
+  }
+});
