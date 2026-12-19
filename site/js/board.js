@@ -2,7 +2,7 @@
 //   const b = createBoard({ host, onPick });   b.draw({ map, st, team, view, picked, mode, labels });   b.destroy()
 //   st    : 칸 상태 목록(rules.js 의 { o, l, g, p, rt, sn })
 //   team  : 학생 화면이면 우리 팀 번호(안개·도전 칸을 우리 팀 눈으로), 교사 화면이면 null(안개 없이 전체)
-//   labels: 항구 이름표 [{ team, text, me }] (교사 화면: "1모둠", "7번" · 학생 화면 내 항구: "나 · 파란고래", me 면 금색 테두리)
+//   labels: 항구 이름표 [{ team, text, me }] (교사 화면: "1모둠", "7번" · 학생 화면 내 항구: "내 항구", me 면 금색 테두리)
 //   ship: 내 배가 있는 칸(학생 화면), shipTag: 배 위 이름표("★ 나")
 // 그림(나무·깃발 등)은 img/art.svg 의 symbol, 색은 css/islands-art.css. 글자는 모두 textContent 로 넣는다.
 import { HOME, LAND, SEA, VORTEX, LIGHT_TIMES, actionFor, baseCost, grid, teamView, widenReach } from "./rules.js";
