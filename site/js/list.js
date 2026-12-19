@@ -31,7 +31,7 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   let free = savedPr.free !== false;                                   // 해적 도전: 학생이 문제 범위를 바꿀 수 있는지
   const seg = (label, list, now, text, set) => h("div", { class: "isl-seg", role: "radiogroup", "aria-label": label }, list.map((v) =>
     h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-h-${label}`, value: v, checked: v === now, onchange: () => set(v) }), h("span", { text: text(v) }))));
-  // 경기 시간: 3·5·10·15·20분 단추, 또는 마지막 칸에 직접 넣기(1~60분). 칸에 쓰면 단추 선택이 풀려요
+  // 경기 시간: 5·10·15·20분 단추, 또는 마지막 칸에 직접 넣기(1~60분). 칸에 쓰면 단추 선택이 풀려요
   const ownInput = h("input", { class: "isl-home__min", type: "number", inputmode: "numeric", min: MIN_MINUTES, max: MAX_MINUTES, step: 1,
     value: ownTime ? minutes : "", placeholder: "직접", "aria-label": `경기 시간 직접 넣기(${MIN_MINUTES}~${MAX_MINUTES}분)`,
     oninput: () => setOwn(ownInput.value !== "") });

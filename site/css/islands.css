@@ -426,6 +426,14 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
   font: inherit; font-size: 16px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
 .isl-home__min::-webkit-inner-spin-button, .isl-home__min::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .isl-home__min::placeholder { color: inherit; opacity: .75; }
+/* 휴대폰: 경기 시간 단추 4개 + 직접 칸을 한 줄에 꽉 차게(운영 교사 요청) */
+@media (max-width: 860px) {
+  .isl-home__set .isl-home__time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr); gap: 6px; width: 100%; }
+  .isl-home__set .isl-home__time .isl-seg__b span { display: flex; justify-content: center; padding: 0 4px; }
+  .isl-home__set .isl-home__own { justify-content: center; padding: 0 6px 0 2px; min-width: 0; }
+  .isl-home__set .isl-home__min { width: 100%; min-width: 0; max-width: 46px; }
+  .isl-home__last > .isl-field { flex: 1 1 100%; }
+}
 .isl-home__min:focus-visible { outline: 0; }
 .isl-home__own:focus-within { outline: 3px solid var(--ap-accent); outline-offset: 2px; }
 .isl-home__last { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }

@@ -24,7 +24,7 @@ export const MODES = [
 /** 체험판 "모둠 태블릿 경기"(group.js) 켜기. 사용량이 많아지면 false 로 바꾸고 일괄반영해 닫아요(2026-12-19 선생님 결정) */
 export const TRIAL_GROUP = true;
 export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
-export const MINUTES = [3, 5, 10, 15, 20];
+export const MINUTES = [5, 10, 15, 20];   // 3분은 빼고 "직접"으로(운영 교사, 2026-12-19)
 /** 선생님이 직접 넣는 경기 시간(분): 1~60 (DB islands_matches.minutes 도 같은 범위) */
 export const MIN_MINUTES = 1, MAX_MINUTES = 60;
 export const okMinutes = (n) => Number.isInteger(n) && n >= MIN_MINUTES && n <= MAX_MINUTES;
