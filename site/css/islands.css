@@ -283,6 +283,9 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 /* 교사 현황(진행 중·끝): 지도·순위·섬별 현황이 한 화면에 */
 .isl-tv--fit { grid-template-columns: minmax(0, 1fr) 380px; }
 .isl-tv--fit .isl-tv__map { height: calc(100vh - 96px); height: calc(100dvh - 96px); min-height: 320px; max-height: none; }
+/* 제목 줄이 있는 화면(경기 끝): 제목 높이만큼 줄여 한 화면에 */
+.isl-tv--fit.isl-tv--titled .isl-tv__map { height: calc(100vh - 146px); height: calc(100dvh - 146px); }
+.isl-tv--fit.isl-tv--titled .isl-tv__side { max-height: calc(100vh - 146px); max-height: calc(100dvh - 146px); }
 .isl-tv--fit .isl-tv__side { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow: auto; align-content: start; gap: 8px; padding: 12px; }
 .isl-tv--fit .isl-rank { max-height: none; overflow: visible; gap: 6px; }
 .isl-tv--fit .isl-rank__row { padding: 5px 10px; }
@@ -292,10 +295,10 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-tv--fit .isl-isle__c { width: 12px; height: 12px; }
 .isl-tv--fit .isl-isle__who { font-size: 12px; }
 .isl-tv--fit .isl-sub { margin: 0; }
-@media (max-width: 960px) {
+@media (max-width: 860px) {   /* 휴대폰만 세로로 쌓기(태블릿 960×600 은 지도 + 옆 패널 한 화면) */
   .isl-tv--fit { grid-template-columns: minmax(0, 1fr); }
-  .isl-tv--fit .isl-tv__map { height: 58vh; }
-  .isl-tv--fit .isl-tv__side { max-height: none; }
+  .isl-tv--fit .isl-tv__map, .isl-tv--fit.isl-tv--titled .isl-tv__map { height: 58vh; }
+  .isl-tv--fit .isl-tv__side, .isl-tv--fit.isl-tv--titled .isl-tv__side { max-height: none; }
 }
 .isl-app:has(.isl-tv--fit) { padding-bottom: 12px; }
 /* 정식판 첫 화면: 체험판과 같은 두 칸(왼쪽 경기 목록, 오른쪽 바다 그림 + 하는 방법) */

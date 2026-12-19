@@ -397,7 +397,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const side = h("aside", { class: "isl-tv__side" }, loadingBox("순위를 계산하는 중이에요"));
     fill(root, h("header", { class: "isl-head" }, headTools(h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "같은 설정으로 새 경기", onclick: () => onNew(match) })),
       h("h1", { class: "isl-title", text: "경기가 끝났어요" })),
-      h("div", { class: "isl-tv isl-tv--fit" }, mapHost, side));
+      h("div", { class: "isl-tv isl-tv--fit isl-tv--titled" }, mapHost, side));
     if (!match.map) { fill(side, emptyBox("시작하지 않은 경기예요", "학생이 들어오기 전에 끝났어요.")); mapHost.remove(); return; }
     board = createBoard({ host: mapHost, label: "경기가 끝난 바다 지도" });
     try {

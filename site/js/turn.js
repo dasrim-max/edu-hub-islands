@@ -468,7 +468,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       ? Object.entries(g.st[picked].p).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1]) : [];
     rivalEl.textContent = rv.length ? `같이 노리는 모둠: ${rv.map(([t, n]) => `${tn(t).replace(/ 모둠$/, "")} ${n}`).join(" · ")}` : "";
     rivalEl.hidden = !rv.length;
-    if (!act) { targetTitle.textContent = "지도에서 갈 곳을 눌러요"; targetTip.textContent = "점선 칸이 지금 도전할 수 있는 칸이에요"; meter.hidden = true; return; }
+    if (!act) { targetTitle.textContent = ""; targetTip.textContent = ""; meter.hidden = true; return; }
     if (act.kind === "none") { targetTitle.textContent = tileName(g.map, picked); targetTip.textContent = act.why || ""; meter.hidden = true; return; }
     const txt = ACT_TEXT[act.kind];
     const where = act.kind === "fog" ? "" : act.kind === "route" ? (g.map.k[picked] === VORTEX ? "소용돌이 · " : "") : `${tileName(g.map, picked)} · `;

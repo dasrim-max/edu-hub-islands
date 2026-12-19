@@ -181,8 +181,8 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     box?.setDisabled(busy || !can || !last?.question || wait > 0);   // 칸을 고르기 전·오답 쉬기 중에는 답을 못 넣어요
     if (aiming) { targetTitle.textContent = "망원경: 보고 싶은 먼 곳을 눌러요"; targetTip.textContent = "누른 곳과 그 둘레의 안개가 걷혀요"; meter.hidden = true; return; }
     if (!act) {
-      targetTitle.textContent = "지도에서 갈 곳을 눌러요";
-      targetTip.textContent = "점선 칸이 지금 도전할 수 있는 칸이에요";
+      targetTitle.textContent = "";
+      targetTip.textContent = "";
       meter.hidden = true;
       return;
     }
