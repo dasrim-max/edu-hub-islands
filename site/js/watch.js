@@ -52,14 +52,12 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
     mapHost.classList.add("is-wait");   // 경기 전: 지도 자리에 바다 그림
     fill(side,
       h("p", { class: "isl-turn__big", text: setupNow ? "태블릿에서 경기를 준비하고 있어요" : "태블릿으로 QR을 찍어요" }),
-      h("p", { class: "isl-stu__tip", text: "태블릿에서 경기를 시작하면 이 화면에 지도·차례·순위가 그대로 보여요. 모둠이 태블릿을 돌려 가며 풀어요." }),
-      qrBox,
-      h("p", { class: "isl-hint", text: "서버에 저장하지 않고 두 기기 사이에 전달만 해요. 이 창을 닫으면 연결이 끝나요." }));
+      qrBox);
     drawQr(qrBox, true);
   }
   function showQr() {
     const box = h("div", { class: "isl-watch__qr" });
-    openModal({ title: "태블릿으로 찍는 QR", body: [box, h("p", { class: "isl-hint", text: "태블릿을 바꾸거나 다시 연결할 때 찍어요." })] });
+    openModal({ title: "태블릿으로 찍는 QR", body: [box] });
     drawQr(box, true);
   }
 

@@ -283,6 +283,9 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 /* 교사 현황(진행 중·끝): 지도·순위·섬별 현황이 한 화면에 */
 .isl-tv--fit { grid-template-columns: minmax(0, 1fr) 380px; }
 .isl-tv--fit .isl-tv__map { height: calc(100vh - 96px); height: calc(100dvh - 96px); min-height: 320px; max-height: none; }
+/* 제목 줄이 있는 화면(경기 끝): 제목 높이만큼 줄여 한 화면에 */
+.isl-tv--fit.isl-tv--titled .isl-tv__map { height: calc(100vh - 146px); height: calc(100dvh - 146px); }
+.isl-tv--fit.isl-tv--titled .isl-tv__side { max-height: calc(100vh - 146px); max-height: calc(100dvh - 146px); }
 .isl-tv--fit .isl-tv__side { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow: auto; align-content: start; gap: 8px; padding: 12px; }
 .isl-tv--fit .isl-rank { max-height: none; overflow: visible; gap: 6px; }
 .isl-tv--fit .isl-rank__row { padding: 5px 10px; }
@@ -292,10 +295,10 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-tv--fit .isl-isle__c { width: 12px; height: 12px; }
 .isl-tv--fit .isl-isle__who { font-size: 12px; }
 .isl-tv--fit .isl-sub { margin: 0; }
-@media (max-width: 960px) {
+@media (max-width: 860px) {   /* 휴대폰만 세로로 쌓기(태블릿 960×600 은 지도 + 옆 패널 한 화면) */
   .isl-tv--fit { grid-template-columns: minmax(0, 1fr); }
-  .isl-tv--fit .isl-tv__map { height: 58vh; }
-  .isl-tv--fit .isl-tv__side { max-height: none; }
+  .isl-tv--fit .isl-tv__map, .isl-tv--fit.isl-tv--titled .isl-tv__map { height: 58vh; }
+  .isl-tv--fit .isl-tv__side, .isl-tv--fit.isl-tv--titled .isl-tv__side { max-height: none; }
 }
 .isl-app:has(.isl-tv--fit) { padding-bottom: 12px; }
 /* 정식판 첫 화면: 체험판과 같은 두 칸(왼쪽 경기 목록, 오른쪽 바다 그림 + 하는 방법) */
@@ -337,7 +340,6 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 @media (max-width: 860px) { .isl-home3 { grid-template-columns: minmax(0, 1fr); min-height: 0; } .isl-home__lv { grid-template-columns: minmax(0, 1fr); } }
 .isl-home__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 0; }   /* 뒤 바탕 띠 없이 단추만 */
 .isl-home__set .isl-home__tabs .isl-seg__b span { display: flex; min-height: 48px; font-size: 18px; justify-content: center; }
-.isl-home__hint { min-height: 2.6em; }
 /* 왼쪽 위 앱 이름표 자리를 비워요(이름표 아래에서 시작) */
 html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { padding-top: calc(var(--isl-menu-h) + 4px); }
 
@@ -345,7 +347,9 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 
 /* 첫 화면 설정: 탭 아래를 한 구역으로 */
 .isl-home__panel { padding: 14px 16px 16px; border: 1px solid var(--ap-sep); border-radius: var(--as-rad, 18px); background: var(--as-card, var(--ap-card)); }
-.isl-home__panel .isl-home__hint { min-height: 0; margin: 0; }
+.isl-home__panel > .isl-home__hints[hidden], .isl-home__panel > .isl-home__sep[hidden] { display: none; }   /* 반별 경기가 아닌 탭 */
+/* 공통 문제 고르기의 아래 요약·"예:" 줄은 섬피스에서 숨겨요(설명 문구 없애기, 2026-12-19). "차시를 하나 이상 골라 주세요"·한 학년 알림은 그대로. 끄는 옵션은 포털에 요청 */
+.isl-app .ss-quiz__sum:not(.is-empty), .isl-app .ss-quiz__ex, .isl-app .ss-quiz__foot:not(:has(.is-empty, .ss-quiz__notice)) { display: none; }
 .isl-home__done { grid-template-columns: minmax(0, 1fr); }
 /* 태블릿(가로 1100~1366, 세로 900 이하): 한 화면에 들어가게 촘촘히 */
 @media (max-height: 900px) and (min-width: 861px) {
@@ -390,8 +394,8 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 
 /* 학생 화면 아이템 가방(정식판): 글자 20px·누르는 곳 52px 이상 */
 .isl-stu__bag { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.isl-stu__bag:empty { display: none; }
 .isl-stu__baghint { font-size: 20px; opacity: .7; }
+.isl-stu__bag:empty { display: none; }
 .isl-stu__item { min-height: 52px; padding: 0 16px; border-radius: 999px; font-family: inherit; font-weight: 700; font-size: 20px; line-height: 1;
   border: 2px solid var(--as-acc, var(--ap-accent)); background: var(--as-card, var(--ap-card)); color: var(--as-acc, var(--ap-accent)); cursor: pointer; }
 .isl-stu__item.is-on { background: var(--as-acc, var(--ap-accent)); color: var(--as-on-acc, #fff); }
@@ -450,7 +454,6 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
   .isl-home__panel { padding: 8px 12px 10px; }
   .isl-home__set .isl-form { gap: 6px; }
   .isl-home__panel > .isl-home__hints, .isl-home__panel > .isl-field { padding-bottom: 6px; }
-  .isl-home__panel .isl-home__hint { font-size: 13px; }
   .isl-home__set .isl-field { gap: 4px; }
   .isl-home__set .isl-field legend { font-size: 14px; margin-bottom: 0; }
   .isl-home__set .isl-seg__b span { min-height: 34px; padding: 0 11px; font-size: 15px; }
