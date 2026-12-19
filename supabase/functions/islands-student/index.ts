@@ -15,7 +15,7 @@
 // 반별 경기(class): 학생 팀 = 초대한 선생님 반(islands_classes). 팀 이름은 반 이름(labels), 칸마다 정답 수는 반 인원에 맞춤(mult, rules.classMult).
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
-import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach, PIRATE_STAGES, practiceProgress } from "./rules.js";
+import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach, PIRATE_STAGES, practiceProgress, wrongWait } from "./rules.js";
 import { answerText, cleanAnswer, isRight, makeQuestion, normPack, publicQuestion } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
@@ -153,6 +153,7 @@ Deno.serve(async (req: Request) => {
     const myRow = ((teams ?? []) as Any[]).find((t) => t.idx === team);
     return { ...base, me: meInfo, mult: isClass ? classMult(counts, team) : 1,
       boxes: boxesLeft(placeBoxes(mp, teamCount), tiles), bag: bagOf(myRow), fx: fxLeft(myRow), question: st === "running" && player.q ? publicQuestion(player.q, player.qn) : null,
+      hold: st === "running" && Number(player.q?.hold) > now() ? Number(player.q.hold) : 0,   // 오답 쉬기가 끝나는 시각(서버 시계, 화면은 now 로 맞춤)
       map: b.have_map ? undefined : mp, tiles: viewFor(tiles, team, now()), homes: (teams ?? []).map((t: Any) => t.home), ranking: list };
   }
 
@@ -247,8 +248,12 @@ Deno.serve(async (req: Request) => {
   if (status() !== "running") return json(req, await state({ result: { late: true } }));
   await ensureQuestion();
   if (!Number.isInteger(b.qn) || b.qn !== player.qn || !player.q) return json(req, await state({ result: { stale: true } }));
+  const hold = Number(player.q.hold) || 0;   // 오답 쉬기: 이 시각 전에는 답을 받지 않아요(문제 jsonb 안에 둠, 표 바꾸지 않음)
+  if (now() < hold) return json(req, await state({ result: { wait: Math.ceil((hold - now()) / 1000) } }));
   const right = isRight(player.q, cleanAnswer(b.answer));   // 정수·소수 글자, 분수 { w, n, d }, 두 칸 [앞, 뒤]
-  const next = makeQuestion(normPack(match.pack));
+  const miss = right ? 0 : (Number(player.q.miss) || 0) + 1;   // 연달아 틀린 횟수
+  const waitSecs = wrongWait(miss);
+  const next = { ...makeQuestion(normPack(match.pack)), ...(miss ? { miss, hold: now() + waitSecs * 1000 } : {}) };
   const upd = {
     q: next, qn: player.qn + 1,
     correct: player.correct + (right ? 1 : 0), wrong: player.wrong + (right ? 0 : 1),
@@ -262,7 +267,7 @@ Deno.serve(async (req: Request) => {
   }
   const wasQ = player.q;
   player = saved;
-  const result: Record<string, unknown> = { right, answer: right ? undefined : answerText(wasQ) };
+  const result: Record<string, unknown> = { right, answer: right ? undefined : answerText(wasQ), ...(waitSecs ? { wait: waitSecs } : {}) };
 
   const tile = tileArg(b.tile, 400);
   if (right && tile !== null) {

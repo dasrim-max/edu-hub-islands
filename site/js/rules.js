@@ -346,3 +346,7 @@ export function practiceProgress(rows, { climb = true, lv = 0 } = {}) {
   const open = climb ? Math.min(PIRATE_STAGES - 1, top + 1) : lv;   // 도전할 수 있는 가장 높은 단계(차례로 깨기) 또는 선생님이 정한 단계
   return { runs: rows.length, wins, best, stars, top, open };
 }
+
+/** 오답 쉬기(아무 답이나 눌러 맞히지 못하게): 연달아 틀린 횟수 1번 3초, 2번 5초, 3번부터 8초. 맞히면 처음부터 */
+export const WRONG_WAIT = [3, 5, 8];
+export const wrongWait = (miss) => (miss > 0 ? WRONG_WAIT[Math.min(miss, WRONG_WAIT.length) - 1] : 0);

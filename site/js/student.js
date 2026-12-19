@@ -37,6 +37,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
   let actions = null;       // 칸마다 할 수 있는 일
   let screen = "";          // lobby | game | ended | error
   let feedbackTimer = null;
+  let holdUntil = 0;        // 오답 쉬기가 끝나는 시각(서버 시계): 이때까지는 답을 넣지 못해요
   let tick = null;
   let aiming = false;       // 망원경: 볼 곳을 고르는 중
   let armed = { step: false, double: false };   // 우리 팀이 눌러 둔 한 번짜리 아이템
@@ -120,6 +121,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
         rivalIcon ? rivalIcon() : h("span", { class: `isl-stu__dot ${teamClass(rival.team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(rival.team)} ${rival.score}점` }));
       else fill(scoreEl, ...(mine ? [stat("trophy", `${mine.rank}위`), stat("coin", `${mine.score}점`)] : []));
     }
+    holdUntil = Number(s.hold) || 0;
     if (s.question) renderQuestion(qEl, s.question); else qEl.replaceChildren();   // 분수 [3/4] 는 쌓은 분수로
     qEl.classList.toggle("is-long", plainText(s.question ? (s.question.s || questionText(s.question)) : "").length > 18);
     showAnswerBox(s.question);
@@ -175,7 +177,10 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
   function showTarget() {
     const act = picked >= 0 ? actions?.[picked] : null;
     const can = !!act && act.kind !== "none";
-    box?.setDisabled(busy || !can || !last?.question);   // 칸을 고르기 전에는 답을 못 넣어요
+    const wait = Math.ceil((holdUntil - now()) / 1000);
+    ansHost.classList.toggle("is-wait", wait > 0);   // 오답 쉬기: 입력칸 위에 "3초 쉬어요"(자리는 그대로)
+    if (wait > 0) ansHost.dataset.wait = `${wait}초 쉬고 다시 풀어요`; else delete ansHost.dataset.wait;
+    box?.setDisabled(busy || !can || !last?.question || wait > 0);   // 칸을 고르기 전·오답 쉬기 중에는 답을 못 넣어요
     if (aiming) { targetTitle.textContent = "망원경: 보고 싶은 먼 곳을 눌러요"; targetTip.textContent = "누른 곳과 그 둘레의 안개가 걷혀요"; meter.hidden = true; return; }
     if (!act) {
       targetTitle.textContent = "지도에서 갈 곳을 눌러요";
@@ -211,6 +216,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     timeEl.textContent = clock(left);
     timeEl.classList.toggle("is-low", left < 30_000);
     if (left <= 0 && screen === "game") poll?.now();
+    if (holdUntil && screen === "game" && !busy) { showTarget(); if (holdUntil <= now()) holdUntil = 0; }   // 오답 쉬기 초 세기
   }
 
   function say(text, tone = "") {
@@ -237,7 +243,8 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
       if (r.late) say("경기가 끝났어요.");
       else if (r.found) { say(`유리병 편지를 열었어요! ${itemName(r.found)} 아이템을 얻었어요`, "win"); picked = -1; redraw(); }
       else if (r.stale) say("문제가 바뀌었어요. 새 문제를 풀어요.");
-      else if (!r.right) say(`아까워요. 정답은 ${r.answer}`, "miss");
+      else if (r.wait && r.right === undefined) say("조금만 기다렸다가 풀어요.");
+      else if (!r.right) say(`아까워요. 정답은 ${r.answer}${r.wait ? ` · ${r.wait}초 쉬어요` : ""}`, "miss");
       else if (r.applied === false) say(r.why || "그 칸은 지금 할 수 없어요. 다른 칸을 골라요.");
       else if (r.done) {
         const msg = { fog: "안개가 걷혔어요!", route: "항로를 그었어요!", flag: "깃발을 꽂았어요!", capture: "빼앗았어요!", light: "깃발이 높이 올라갔어요!" }[kind] || "정답이에요!";

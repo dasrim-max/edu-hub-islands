@@ -523,7 +523,11 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 .isl-turn__q:not(.is-now) .isl-turn__qt.is-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-height: 2.6em; }
 
 /* 분수·소수 답(공통 입력칸 mountAnswer, 2026-12-18): 태블릿 체험판 경기 패널을 두 칸으로 — 왼쪽 문제, 오른쪽 답 칸·숫자판. 스크롤 없이 화면 높이에 맞춤 */
-.isl-stu__anshost { min-width: 0; }
+.isl-stu__anshost { min-width: 0; position: relative; }
+/* 오답 쉬기: 입력칸 위를 덮어 "3초 쉬고 다시 풀어요"(자리·크기는 그대로) */
+.isl-stu__anshost.is-wait::after { content: attr(data-wait); position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 12px;
+  background: color-mix(in srgb, var(--as-card, var(--ap-surface)) 88%, transparent); color: var(--as-ink, var(--ap-text)); border-radius: var(--as-rad, 16px);
+  font-family: var(--as-fh, inherit); font-size: 26px; font-weight: 800; text-align: center; }
 @media (min-width: 961px) {
   .isl-turn__tv { grid-template-columns: minmax(0, 1fr) minmax(480px, 46%); }
   .isl-turn__play { grid-template-columns: minmax(0, 1fr) minmax(250px, 1.15fr); column-gap: 12px; row-gap: 6px; }

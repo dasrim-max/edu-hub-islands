@@ -1,7 +1,7 @@
 // 가짜 서버(브라우저 저장소 localStorage): 교사 api-teacher.js·학생 api-student.js 와 같은 모양. 배포하지 않아요(site/ 밖).
 // 같은 브라우저에서 교사 화면 탭과 학생 화면 탭이 같은 데이터를 봐요. 규칙·문제는 실제와 같은 site/js/rules.js·쌤허브 공통 /shared/quiz.js 를 써요.
 // 서버 함수(supabase/functions/islands-student/index.ts)와 DB 함수(islands_start·islands_join)가 하는 일을 흉내 내요.
-import { practiceProgress } from "../site/js/rules.js";
+import { practiceProgress, wrongWait } from "../site/js/rules.js";
 import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, emptyTile, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "../site/js/rules.js";
 import { answerText, isRight, makeQuestion, normPack, publicQuestion } from "/shared/quiz.js";
 
@@ -141,7 +141,7 @@ function stateFor(m, p, haveMap, extra = {}) {
     label: m.mode === "solo" ? null : `${x.team + 1}모둠`, student: m.mode === "solo" ? stuOf(teams[x.team]?.student_id) : null }));
   const now = Date.now();
   const row = teamRow(m, p.team), left = (k) => (fxOn(row, k) ? 1 : 0);
-  return { ...base, me, question: status === "running" && p.q ? publicQuestion(p.q, p.qn) : null, map: haveMap ? undefined : m.map,
+  return { ...base, me, question: status === "running" && p.q ? publicQuestion(p.q, p.qn) : null, hold: status === "running" && (p.q?.hold || 0) > Date.now() ? p.q.hold : 0, map: haveMap ? undefined : m.map,
     boxes: boxesLeft(placeBoxes(m.map, teams.length), st), bag: Object.fromEntries(ITEM_IDS.map((k) => [k, row?.bag?.[k] || 0])), fx: { step: left("step"), double: left("double") },
     tiles: st.map((t) => {
       const row = [t.o, t.l, t.p[p.team] ?? 0, t.rt.includes(p.team) ? 1 : 0, t.sn.includes(p.team) ? 1 : 0, t.g > now ? Math.ceil((t.g - now) / 1000) : 0];
@@ -180,9 +180,11 @@ export function createStudentApi({ studentId, matchId }) {
       const p = join(m, studentId);
       if (m.status !== "running" || timeUp(m)) return done(stateFor(m, p, haveMap, { result: { late: true } }));
       if (qn !== p.qn) return done(stateFor(m, p, haveMap, { result: { stale: true } }));
+      if (Date.now() < (p.q.hold || 0)) return done(stateFor(m, p, haveMap, { result: { wait: Math.ceil((p.q.hold - Date.now()) / 1000) } }));   // 서버와 같은 오답 쉬기
       const right = isRight(p.q, answer);
-      const result = { right, answer: right ? undefined : answerText(p.q) };
-      Object.assign(p, { q: makeQuestion(normPack(m.pack)), qn: p.qn + 1, correct: p.correct + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), streak: right ? p.streak + 1 : 0 });
+      const miss = right ? 0 : (p.q.miss || 0) + 1, waitSecs = wrongWait(miss);
+      const result = { right, answer: right ? undefined : answerText(p.q), ...(waitSecs ? { wait: waitSecs } : {}) };
+      Object.assign(p, { q: { ...makeQuestion(normPack(m.pack)), ...(miss ? { miss, hold: Date.now() + waitSecs * 1000 } : {}) }, qn: p.qn + 1, correct: p.correct + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), streak: right ? p.streak + 1 : 0 });
       if (right && Number.isInteger(tile)) Object.assign(result, applyHit(m, p.team, tile));
       save();
       return done(stateFor(m, p, haveMap, { result }));
