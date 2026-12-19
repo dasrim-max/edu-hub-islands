@@ -235,6 +235,11 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-turn__hero { position: relative; display: grid; align-content: end; padding: 16px; border-radius: var(--as-rad, 18px); overflow: hidden; min-height: 0; }
 .isl-turn__heroimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28%); mask-image: linear-gradient(to right, transparent 0, #000 28%); }
+/* 경기 대기 화면: 설정 화면과 같은 바다 그림을 오른쪽에 깔고(화면에 고정), 학생 목록은 그림 왼쪽에 */
+.isl-lobby-art { position: fixed; z-index: 0; top: calc(var(--isl-menu-h) + 70px); right: 16px; bottom: 16px; width: min(38vw, 620px); border-radius: var(--as-rad, 18px); overflow: hidden; pointer-events: none; }
+.isl-app:has(> .isl-lobby-art) > :not(.isl-lobby-art) { position: relative; z-index: 1; }
+.isl-app:has(> .isl-lobby-art) > :not(.isl-lobby-art, .isl-head) { margin-right: calc(min(38vw, 620px) - 8vw); }
+@media (max-width: 860px) { .isl-lobby-art { display: none; } .isl-app:has(> .isl-lobby-art) > :not(.isl-lobby-art, .isl-head) { margin-right: 0; } }
 .isl-turn__hero .isl-turn__join { position: relative; max-width: 420px; justify-self: end; box-shadow: var(--as-sh, var(--ap-shadow)); }
 /* 체험판 좁은 태블릿(861~1100px): 설정 7 : 그림(가입 안내) 3 으로 한 화면에 */
 @media (min-width: 861px) and (max-width: 1100px) {

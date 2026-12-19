@@ -41,6 +41,9 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
   const inviteBtn = () => h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "학생 초대", onclick: () => onInvite(match) });
 
   // ── 대기 ──
+  /** 대기 화면 오른쪽 바다 그림(설정 화면과 같은 그림, 왼쪽으로 갈수록 바탕에 스며들게). 꾸밈이라 읽지 않음 */
+  const lobbyArt = () => h("div", { class: "isl-lobby-art", "aria-hidden": "true" },
+    h("img", { class: "isl-turn__heroimg", src: new URL("../img/hero-map.webp", import.meta.url).href, alt: "", decoding: "async" }));
   function lobby() {
     if (isClass()) { classLobby(); return; }
     view = "lobby";
@@ -49,7 +52,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const list = h("div", { class: "isl-lobby", "aria-live": "polite" }, loadingBox("들어온 학생을 불러오는 중이에요"));
     const err = h("div", { class: "isl-formerr" });
     let players = [];
-    fill(root,
+    fill(root, lobbyArt(),
       h("header", { class: "isl-head" }, headTools(inviteBtn(), startBtn),
         h("h1", { class: "isl-title", text: "학생을 기다리는 중이에요" }),),
       err,
@@ -105,7 +108,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const leaveBtn = host ? null : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "우리 반 빼기" });
     const err = h("div", { class: "isl-formerr" });
     const box = h("div", { class: "isl-lobby", "aria-live": "polite" }, loadingBox("들어온 반을 불러오는 중이에요"));
-    fill(root,
+    fill(root, lobbyArt(),
       h("header", { class: "isl-head" }, headTools(inviteBtn(), leaveBtn, startBtn),
         h("h1", { class: "isl-title", text: host ? "다른 반을 기다리는 중이에요" : "반별 경기에 들어왔어요" }),),
       h("section", { class: "isl-box isl-classcode" },
