@@ -24,8 +24,7 @@ export async function mountPractice({ root, me, matchId, onTitle = () => {} }) {
   catch (e) { fill(root, errorBox(e.message || "해적 도전을 열지 못했어요. 다시 해 주세요.", () => mountPractice({ root, me, matchId, onTitle }))); return; }
   if (info.status === "ended") {
     onTitle("해적 도전 방이 닫혔어요");
-    fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: "해적 도전 방이 닫혔어요" }),
-      h("p", { class: "isl-stu__tip", text: "선생님이 새 해적 도전 방을 열면 다시 할 수 있어요." })));
+    fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: "해적 도전 방이 닫혔어요" })));
     return;
   }
   home(info);

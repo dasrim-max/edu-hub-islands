@@ -9,7 +9,7 @@ import { renderQuestion, mountAnswer } from "/shared/quiz-answer.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
 import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
-import { TURN_GROUPS, TURN_SECS, MIN_SEC, MAX_SEC, okSec, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
+import { TURN_GROUPS, TURN_SECS, MIN_SEC, MAX_SEC, okSec, TURN_ROUNDS, MAP_SIZES, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
 import { ask, errorBox, openModal } from "/shared/dialog.js";
 import { TURN_CH, openRelay, isCode } from "./codes.js";
@@ -102,7 +102,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     let way = canGroup && store.get("trial-way", "turn") === "group" ? "group" : "turn";
     let gmin = GROUP_MINUTES.includes(store.get("group-min", 10)) ? store.get("group-min", 10) : 10;
     const seg = (name, list, val, text, set) => h("div", { class: "isl-seg", role: "radiogroup", "aria-label": name }, list.map((n) =>
-      h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-t-${name}`, value: n, checked: n === val, onchange: () => { set(n); est(); } }), h("span", { text: text(n) }))));
+      h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: `isl-t-${name}`, value: n, checked: n === val, onchange: () => { set(n); } }), h("span", { text: text(n) }))));
     // 모둠 이름: 학생들 희망을 받아 넣거나 자동으로. 비워 두면 시작할 때 자동 이름("햇살 모둠")
     let names = cfg.names.slice();
     const nameBox = h("div", { class: "isl-names" });
@@ -136,11 +136,11 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     let ownSec = !TURN_SECS.includes(cfg.sec);
     const secInput = h("input", { class: "isl-home__min", type: "number", inputmode: "numeric", min: MIN_SEC, max: MAX_SEC, step: 1,
       value: ownSec ? cfg.sec : "", placeholder: "직접", "aria-label": `차례 시간 직접 넣기(${MIN_SEC}~${MAX_SEC}초)`,
-      oninput: () => { const n = Number(secInput.value); if (okSec(n)) cfg.sec = n; setOwnSec(secInput.value !== ""); est(); } });
+      oninput: () => { const n = Number(secInput.value); if (okSec(n)) cfg.sec = n; setOwnSec(secInput.value !== ""); } });
     const secWrap = h("label", { class: "isl-home__own" }, secInput, h("span", { text: "초" }));
     const secSeg = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "차례 시간" },
       TURN_SECS.map((n) => h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-t-sec", value: n, checked: !ownSec && n === cfg.sec,
-        onchange: () => { cfg.sec = n; secInput.value = ""; setOwnSec(false); est(); } }), h("span", { text: `${n}초` }))),
+        onchange: () => { cfg.sec = n; secInput.value = ""; setOwnSec(false); } }), h("span", { text: `${n}초` }))),
       secWrap);
     function setOwnSec(on) {
       ownSec = on;
@@ -149,12 +149,6 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       else if (!secSeg.querySelector("input[type=radio]:checked")) { if (!TURN_SECS.includes(cfg.sec)) cfg.sec = 60; secSeg.querySelector(`input[value="${cfg.sec}"]`).checked = true; }
     }
     setOwnSec(ownSec);
-    const estEl = h("p", { class: "isl-hint" });
-    const est = () => { estEl.textContent = cfg.rounds ? `모둠마다 ${cfg.rounds}번씩, 한 번에 ${cfg.sec}초 · 다 하면 약 ${estimateMin(cfg)}분` : `한 번에 ${cfg.sec}초씩 계속 돌아가요 · 선생님이 그만하기를 누르면 끝`; };
-    est();
-    const sizeEl = h("p", { class: "isl-hint" });
-    const sizeHint = () => { sizeEl.textContent = `${cfg.groups}모둠이면 지도 ${mapCells(cfg)}칸 · 처음에는 항구 둘레만 보이고 나머지는 안개예요`; };
-    sizeHint();
     const err = h("div", { class: "isl-formerr" });
     const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: async () => {
       if (!pack) { fill(err, errorBox("문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
@@ -190,19 +184,12 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     // 모둠 태블릿 경기: 경기 시간(차례 시간·바퀴 자리에)
     const gminSeg = h("div", { class: "isl-seg", role: "radiogroup", "aria-label": "경기 시간" }, GROUP_MINUTES.map((n) =>
       h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-t-gmin", value: n, checked: n === gmin, onchange: () => { gmin = n; } }), h("span", { text: `${n}분` }))));
-    const secField = h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간 · 한 번에 푸는 시간" }), secSeg);
-    const roundField = h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴 · 모둠마다 차례 횟수" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => (n ? `${n}번` : "제한 없음"), (n) => { cfg.rounds = n; }));
-    const gminField = h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 시간 · 모든 모둠이 동시에" }), gminSeg);
-    const descEl = h("p", { class: "isl-desc" });
-    const DESC = {
-      turn: "전자칠판이나 TV 한 대로 모둠이 돌아가며 해요. 차례가 오면 정해진 시간 동안 문제를 풀어 안개를 걷고, 항로를 긋고, 섬에 깃발을 꽂아요. 바다의 유리병 편지에 항로를 그으면 아이템(망원경·한 칸 더·정답 2배)을 얻어요. 로그인 없이 이 기기에서만 돌아가요.",
-      group: "모둠마다 태블릿 한 대(1~6대)로 모든 모둠이 동시에 겨뤄요. 이 PC가 경기를 맡고, 태블릿은 QR로 들어와 우리 모둠을 골라요. 로그인 없이, 서버에 저장하지 않아요.",
-    };
+    const secField = h("fieldset", { class: "isl-field" }, h("legend", { text: "차례 시간" }), secSeg);
+    const roundField = h("fieldset", { class: "isl-field" }, h("legend", { text: "바퀴" }), seg("바퀴", TURN_ROUNDS, cfg.rounds, (n) => (n ? `${n}번` : "제한 없음"), (n) => { cfg.rounds = n; }));
+    const gminField = h("fieldset", { class: "isl-field" }, h("legend", { text: "경기 시간" }), gminSeg);
     function syncWay() {
       secField.hidden = roundField.hidden = way === "group";
       gminField.hidden = way !== "group";
-      estEl.hidden = way === "group";
-      descEl.textContent = DESC[way];
       startBtn.textContent = way === "group" ? "태블릿 연결하기 (QR)" : "경기 시작";
     }
     const wayTabs = canGroup ? h("div", { class: "isl-seg isl-turn__ways", role: "radiogroup", "aria-label": "경기 방식" }, [["turn", "한 대로 차례 경기"], ["group", "모둠 태블릿 경기"]].map(([id, label]) =>
@@ -214,7 +201,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       code ? linkEl
         // 태블릿(설치한 앱 포함): 선생님 PC 화면의 연결 코드로 연결. PC: QR 띄우기
         : isTouch ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "선생님 PC 연결", onclick: () => askLinkCode({ text: LINK_TEXT, onCode: (c) => { location.href = `?link=${c}`; } }) })
-        : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿으로 하기(QR)", title: "전자칠판이 없을 때: 이 PC 에 QR 을 띄우고, 태블릿으로 찍어 모둠이 돌려 가며 풀어요", onclick: () => watch() }),
+        : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿으로 하기(QR)", onclick: () => watch() }),
       isTouch ? installButton({ appName: "섬피스", className: "isl-menu-btn" }) : null,
       guest ? h("a", { class: "ss-btn isl-menu-btn", href: HUB_URL, text: "쌤허브 선생님 로그인" }) : null);
     // 왼쪽 = 설정(한 화면에), 오른쪽 = 바다 그림(왼쪽으로 갈수록 바탕에 스며들게). 체험판 가입 안내는 그림 위 카드로
@@ -224,8 +211,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     fill(root, h("div", { class: "isl-turn__setup" }, h("div", { class: "isl-turn__left" },
       h("header", { class: "isl-head" }, tools,
         // 체험판: 제목 자리에 경기 방식 탭(앱 이름은 왼쪽 위 이름표가 보여 줘요)
-        wayTabs || h("h1", { class: "isl-title", text: guest ? `${APP_NAME} 체험판` : "한 대로 차례 경기" }),
-        descEl),
+        wayTabs || h("h1", { class: "isl-title", text: guest ? `${APP_NAME} 체험판` : "한 대로 차례 경기" })),
       canResume ? resumeBox = h("div", { class: "isl-box isl-turn__resume" },
         h("p", { text: `하던 경기가 있어요 · ${resume.cfg.groups}모둠 · ${roundOf(resume)}바퀴째 ${teamName(resume.cfg.names, teamOf(resume))} 차례` }),
         h("div", { class: "isl-row" },
@@ -233,14 +219,14 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
           h("button", { class: "ss-btn", type: "button", text: "지우기", onclick: () => { store.remove(SAVE_KEY); setup(); } }))) : null,
       h("div", { class: "isl-form isl-turn__form isl-home__panel" },
         h("div", { class: "isl-turn__pair" },
-          h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수" }), seg("모둠 수", TURN_GROUPS, cfg.groups, (n) => `${n}모둠`, (n) => { cfg.groups = n; drawNames(); sizeHint(); })),
-          h("fieldset", { class: "isl-field" }, h("legend", { text: "지도 크기 · 넓을수록 탐험할 곳이 많아요" }),
-            seg("지도 크기", MAP_SIZES.map((x) => x.id), cfg.size, (id) => MAP_SIZES.find((x) => x.id === id).label, (id) => { cfg.size = id; sizeHint(); }), sizeEl)),
-        h("fieldset", { class: "isl-field" }, h("legend", { text: `모둠 이름 · ${NAME_MAX}글자까지, 비우면 자동` }), nameBox,
-          h("div", { class: "isl-row" }, autoBtn, h("span", { class: "isl-hint", text: "아이들이 정한 이름을 넣어도 돼요. 예) 햇살 → 햇살 모둠" }))),
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수" }), seg("모둠 수", TURN_GROUPS, cfg.groups, (n) => `${n}모둠`, (n) => { cfg.groups = n; drawNames(); })),
+          h("fieldset", { class: "isl-field" }, h("legend", { text: "지도 크기" }),
+            seg("지도 크기", MAP_SIZES.map((x) => x.id), cfg.size, (id) => MAP_SIZES.find((x) => x.id === id).label, (id) => { cfg.size = id; }))),
+        h("fieldset", { class: "isl-field" }, h("legend", { text: `모둠 이름 · ${NAME_MAX}글자까지` }), nameBox,
+          h("div", { class: "isl-row" }, autoBtn)),
         h("div", { class: "isl-turn__pair" }, secField, roundField, gminField),
         h("fieldset", { class: "isl-field" }, h("legend", { text: "문제 범위 · 학년·단원·차시" }), quizBox),
-        err, h("div", { class: "isl-row" }, startBtn, estEl))), hero));
+        err, h("div", { class: "isl-row" }, startBtn))), hero));
     syncWay();
     if (resumeBox) resumeBox.hidden = way !== "turn";
   }
@@ -259,8 +245,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       h("ul", { class: "isl-turn__perks" },
         ["학생마다 자기 태블릿으로 동시에: 개인 경기·모둠경기", "QR 한 번으로 우리 반 입장, 학생 실명은 선생님 컴퓨터에만", "경기 기록 저장, 학교 대항 시즌(준비 중)"].map((t) => h("li", { text: t }))),
       h("div", { class: "isl-row" },
-        h("a", { class: "ss-btn ss-btn--main", href: LOGIN_URL, text: "쌤허브 가입·로그인" }),
-        h("span", { class: "isl-hint", text: "카카오·구글로 가입하고, 학교 메일로 교사 인증을 해요." })));
+        h("a", { class: "ss-btn ss-btn--main", href: LOGIN_URL, text: "쌤허브 가입·로그인" })));
   }
 
   // ── 경기 화면 부품(한 번 만들고 고쳐 씀) ──
@@ -316,7 +301,6 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     fill(side,
       last,
       h("p", { class: "isl-turn__big" }, h("span", { class: `isl-stu__dot ${teamClass(team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(team)} 차례예요` })),
-      h("p", { class: "isl-stu__tip", text: `앞으로 나와 지도에서 갈 곳을 먼저 골라도 돼요. 시작을 누르면 ${Math.ceil(g.left / 1000)}초 동안 문제가 나와요.` }),
       h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "시작", onclick: () => play() }),
       bagEl,   // 아이템은 시작 전에도 쓸 수 있어요(시계가 가지 않을 때 모둠이 의논해서)
       rankList(false));
@@ -461,7 +445,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const team = teamOf(g), bag = g.bag?.[team] || {};
     const armed = armedOf(g, team), on = { step: armed.step, double: armed.double, scope: aiming };
     const list = ITEMS.filter((x) => bag[x.id] > 0 || on[x.id]);
-    if (!list.length) { fill(bagEl, h("span", { class: "isl-hint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
+    if (!list.length) { fill(bagEl); return; }
     fill(bagEl, ...list.map((x) => h("button", {
       class: `ss-btn ss-btn--sm isl-turn__item${on[x.id] ? " is-on" : ""}`, "data-item": x.id, type: "button", title: x.tip,
       text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 준비됨`) : `${x.name} ${bag[x.id]}`,

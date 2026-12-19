@@ -39,7 +39,6 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "← 경기 목록", onclick: () => { poll?.stop(); clearInterval(tick); onBack(); } }),
     h("span", { class: "isl-head__sp" }), ...right);
   const inviteBtn = () => h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "학생 초대", onclick: () => onInvite(match) });
-  const summary = () => `${modeOf(match.mode).label}${match.groups ? ` · ${match.groups}모둠` : ""} · ${match.minutes}분 · ${packLabel(match.pack)}`;
 
   // ── 대기 ──
   function lobby() {
@@ -52,13 +51,11 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     let players = [];
     fill(root,
       h("header", { class: "isl-head" }, headTools(inviteBtn(), startBtn),
-        h("h1", { class: "isl-title", text: "학생을 기다리는 중이에요" }),
-        h("p", { class: "isl-desc", text: `${summary()}. 학생 초대를 눌러 QR·참여 코드를 보여 주고, 모두 들어오면 경기 시작을 눌러요.` })),
+        h("h1", { class: "isl-title", text: "학생을 기다리는 중이에요" }),),
       err,
       match.mode !== "solo" ? h("div", { class: "isl-row" },
         h("button", { class: "ss-btn", type: "button", text: "모둠 이름 정하기", onclick: () => editNames() }),
-        match.mode === "pick" ? h("button", { class: "ss-btn", type: "button", text: "학생 명단에서 모둠 미리 정하기", onclick: () => pickGroups() }) : null,
-        h("span", { class: "isl-hint", text: match.mode === "pick" ? "정하지 않은 학생은 들어올 때 사람이 적은 모둠으로 가요." : "아이들이 정한 모둠 이름을 넣어도 돼요." })) : null,
+        match.mode === "pick" ? h("button", { class: "ss-btn", type: "button", text: "학생 명단에서 모둠 미리 정하기", onclick: () => pickGroups() }) : null) : null,
       list);
 
     startBtn.addEventListener("click", async () => {
@@ -110,8 +107,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const box = h("div", { class: "isl-lobby", "aria-live": "polite" }, loadingBox("들어온 반을 불러오는 중이에요"));
     fill(root,
       h("header", { class: "isl-head" }, headTools(inviteBtn(), leaveBtn, startBtn),
-        h("h1", { class: "isl-title", text: host ? "다른 반을 기다리는 중이에요" : "반별 경기에 들어왔어요" }),
-        h("p", { class: "isl-desc", text: `${summary()}. ${host ? "학년 코드를 같은 학교 선생님께 알려 주세요. 반이 모두 들어오면 경기 시작을 눌러요." : "연 선생님이 경기 시작을 누르면 함께 시작해요. 학생 초대를 눌러 우리 반 학생을 먼저 들어오게 해요."}` })),
+        h("h1", { class: "isl-title", text: host ? "다른 반을 기다리는 중이에요" : "반별 경기에 들어왔어요" }),),
       h("section", { class: "isl-box isl-classcode" },
         h("span", { class: "isl-hint", text: "학년 코드" }), h("b", { class: "isl-classcode__v", text: match.code || "" }),
         h("span", { class: "isl-hint", text: "다른 반 선생님: 섬피스 바다모험 첫 화면 → 반별 → 학년 코드로 들어가기" })),
@@ -140,9 +136,8 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
             h("span", { text: `${c.label}${c.team === myTeam ? " (우리 반)" : ""} · ${count(c.team)}명` })),
           c.team === myTeam
             ? (players.length ? h("ul", { class: "isl-members" }, players.map((p) => h("li", { class: "isl-member", text: who(p.student) })))
-              : h("p", { class: "isl-hint", text: "학생 초대를 눌러 우리 반 학생을 들어오게 해요" }))
-            : h("p", { class: "isl-hint", text: count(c.team) ? "학생이 들어오고 있어요" : "아직 들어온 학생이 없어요" })))),
-        classes.length < 2 ? h("p", { class: "isl-hint", text: "다른 반이 들어오기를 기다리고 있어요." }) : null);
+              : null)
+            : h("p", { class: "isl-hint", text: count(c.team) ? "학생이 들어오고 있어요" : "아직 들어온 학생이 없어요" })))));
     }
     poll = startPolling(load, POLL_MS, { onError: (e) => fill(err, errorBox(e.message || "불러오지 못했어요. 다시 연결하는 중이에요.")), onOk: () => fill(err) });
   }
@@ -273,8 +268,6 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const boxes = final ? [] : boxesLeft(placeBoxes(match.map, teams.length), st);   // 아직 아무도 열지 않은 유리병 편지
     board.draw({ map: match.map, st, team: null, labels, teams: teams.length, reveal: final ? null : finders, boxes });
     const shownRank = rank.filter((r) => match.mode !== "solo" || joined.has(r.team));
-    const total = totals ? totals.reduce((s, x) => s + x.correct, 0) : players.reduce((s, p) => s + p.correct, 0);
-    const joinedCount = totals ? totals.reduce((s, x) => s + x.players, 0) : players.length;
     const headOf = (t) => totals?.find((x) => x.team === t)?.players || 0;
     const rows = shownRank.map((r, i) => h("li", { class: `isl-rank__row${final && i < 3 ? " is-top" : ""}` },
       h("span", { class: "isl-rank__no", text: `${i + 1}` }), h("span", { class: `isl-dot ${teamClass(r.team)}`, "aria-hidden": "true" }),
@@ -286,9 +279,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
       h("h2", { class: "isl-sub", text: final ? "최종 순위" : "지금 순위" }),
       rows.length ? h("ol", { class: "isl-rank" }, rows) : emptyBox("아직 점수가 없어요", ""),
       islesBox(st, shortOf, seen),
-      totals ? myClassBox(players) : null,
-      h("p", { class: "isl-hint", text: `참가 ${joinedCount}명 · 맞힌 정답 ${total}개${totals ? " · 반 인원에 맞춰 칸마다 필요한 정답 수가 조금씩 달라요" : ""}` }),
-      h("p", { class: "isl-hint", text: "점수 = 우리 땅 높이의 합(작은 섬·바닷가 1, 언덕 2, 산꼭대기 3). 섬을 모두 가지면 그 섬 점수 2배. 항로는 빼앗기지 않고, 다른 모둠이 지나간 바다도 함께 지나갈 수 있어요." }));
+      totals ? myClassBox(players) : null);
   }
 
   /** 반별 경기: 우리 반 학생만(이 컴퓨터의 실명 표로) 정답 많은 순 5명 */
@@ -305,9 +296,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const big = match.map.islands.filter((isl) => isl.size >= 2);
     const found = big.filter((isl) => !seen || isl.tiles.some((i) => seen[i]));   // 찾아낸 섬만
     const list = found.sort((a, b) => b.size - a.size).slice(0, 8).map((isl) => ({ isl }));
-    const hidden = big.length - found.length;
-    const more = hidden ? h("p", { class: "isl-hint", text: `아직 찾지 못한 섬 ${hidden}개` }) : null;
-    if (!list.length) return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), more);
+    if (!list.length) return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }));
     const rows = list.map(({ isl }) => {
       const cnt = new Map();
       let fight = 0;
@@ -325,7 +314,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
         h("span", { class: "isl-isle__cells" }, ...cells),
         h("span", { class: "isl-isle__who", text: [whole ? "섬 전체 차지 · 점수 2배" : who || "아직 주인 없음", fight ? `다투는 칸 ${fight}` : ""].filter(Boolean).join(" · ") }));
     });
-    return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), h("ul", { class: "isl-isles__list" }, rows), more);
+    return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), h("ul", { class: "isl-isles__list" }, rows));
   }
 
   // ── 해적 도전 방(개인 연습): 학생이 저마다 해적과 겨룬 결과(판마다 하나) ──
@@ -335,14 +324,12 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     onTitle(open ? "해적 도전 방" : "닫힌 해적 도전 방");
     const set = match.practice || {};
     const climb = set.climb !== false;
-    const desc = `${packLabel(match.pack)}${set.free === false ? "(선생님 범위만)" : "(학생이 범위 바꿀 수 있음)"} · ${climb ? "1단계부터 차례로 깨기" : `${stageText(set.lv)}만`} · 한 판 ${match.minutes}분${open ? "" : " · 닫힌 방"}`;
     const closeBtn = h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "해적 도전 방 닫기", onclick: () => closeRoom() });
     const list = h("div", { class: "isl-prac", "aria-live": "polite" }, loadingBox("연습 결과를 불러오는 중이에요"));
     const err = h("div", { class: "isl-formerr" });
     fill(root,
       h("header", { class: "isl-head" }, headTools(...(open ? [inviteBtn(), closeBtn] : [h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "같은 설정으로 새 해적 도전 방", onclick: () => onNew(match) })])),
-        h("h1", { class: "isl-title", text: "해적 도전" }),
-        h("p", { class: "isl-desc", text: open ? `${desc}. 학생 초대를 눌러 QR·참여 코드를 보여 주면 학생이 저마다 해적에 도전해요.` : desc })),
+        h("h1", { class: "isl-title", text: "해적 도전" }),),
       err, list);
     let runs = [], key = "";
     const pct = (a, b) => (a + b ? `${Math.round((a * 100) / (a + b))}%` : "-");
@@ -375,8 +362,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
               : h("span", { class: "isl-prac__stage" }, pirateImg(top, "isl-pirate--xs"), h("span", { text: `${stageText(top)} 깸` }))),
             h("td", { text: lessonText(last.pack) }),
             h("td", { text: when(last.created_at) }));
-        })))),
-        h("p", { class: "isl-hint", text: "학생 이름을 누르면 판마다 기록을 봐요." }));
+        })))));
     }
     function detail(g) {
       // 단계별 별(10단계): 깬 단계는 해적 그림 + 별, 못 깬 단계는 흐리게
@@ -410,7 +396,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const mapHost = h("div", { class: "isl-tv__map isl-art" });
     const side = h("aside", { class: "isl-tv__side" }, loadingBox("순위를 계산하는 중이에요"));
     fill(root, h("header", { class: "isl-head" }, headTools(h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "같은 설정으로 새 경기", onclick: () => onNew(match) })),
-      h("h1", { class: "isl-title", text: "경기가 끝났어요" }), h("p", { class: "isl-desc", text: summary() })),
+      h("h1", { class: "isl-title", text: "경기가 끝났어요" })),
       h("div", { class: "isl-tv isl-tv--fit" }, mapHost, side));
     if (!match.map) { fill(side, emptyBox("시작하지 않은 경기예요", "학생이 들어오기 전에 끝났어요.")); mapHost.remove(); return; }
     board = createBoard({ host: mapHost, label: "경기가 끝난 바다 지도" });

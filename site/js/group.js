@@ -130,7 +130,6 @@ export function mountGroupHost({ root, cfg, onBack, onTitle = () => {} }) {
           h("p", { class: "isl-hint", text: "설치한 앱이면 [선생님 PC 연결]에 코드를 넣어요" })),
         h("section", { class: "isl-grp__side" },
           h("h1", { class: "isl-title", text: `모둠 태블릿을 기다려요 (${n}/${slots.length})` }),
-          h("p", { class: "isl-desc", text: "태블릿에서 우리 모둠을 누르면 여기에 연결됨이 떠요. 연결된 모둠만으로도 시작할 수 있어요." }),
           h("ul", { class: "isl-grp__slots" }, slots.map((nm, i) => h("li", { class: `isl-grp__slot${taken[i] ? " is-on" : ""}` },
             h("span", { class: `isl-stu__dot ${teamClass(i)}`, "aria-hidden": "true" }),
             h("b", { text: nm }), h("small", { text: taken[i] ? "✓ 연결됨" : "기다리는 중…" }),
@@ -165,7 +164,7 @@ export function mountGroupHost({ root, cfg, onBack, onTitle = () => {} }) {
     if (!board || !root.contains(mapHost)) {
       fill(root,
         h("header", { class: "isl-head" }, h("div", { class: "isl-head__tools" },
-          h("span", { class: "isl-hint", text: "체험판 · 모둠 태블릿 경기" }), h("span", { class: "isl-head__sp" }), statusEl, timeEl,
+          h("span", { class: "isl-head__sp" }), statusEl, timeEl,
           phase === "game" ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "경기 끝내기", onclick: async () => {
             if (await ask({ title: "경기를 끝낼까요?", text: "지금 점수로 순위가 정해지고, 태블릿 화면도 끝나요.", ok: "경기 끝내기", danger: true })) { game.end(); finish(); }
           } }) : null)),
@@ -188,8 +187,7 @@ export function mountGroupHost({ root, cfg, onBack, onTitle = () => {} }) {
       final ? joinCard("재미있었다면, 우리 반 학생 모두가 각자 태블릿으로 겨루도록") : null,
       final ? h("div", { class: "isl-row" },
         h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "같은 모둠으로 한 판 더", onclick: () => { board?.destroy?.(); board = null; start(true); } }),
-        h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "설정으로", onclick: back })) : null,
-      final ? null : h("p", { class: "isl-hint", text: "점수 = 우리 땅 높이의 합. 섬을 모두 가지면 그 섬 점수 2배. 모둠 태블릿마다 문제를 풀어 땅을 넓혀요." }));
+        h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "설정으로", onclick: back })) : null);
   }
   function finish() {
     if (phase !== "game") return;
@@ -232,7 +230,6 @@ export function mountGroupJoin({ root, code, onTitle = () => {} }) {
     root.classList.remove("isl-art");
     fill(root, h("section", { class: "isl-grp-pick" },
       h("h1", { class: "isl-stu__big", text: mine >= 0 ? `${lobby.names[mine]}으로 들어왔어요` : "우리 모둠을 눌러요" }),
-      h("p", { class: "isl-stu__tip", text: mine >= 0 ? "선생님이 시작하면 지도와 문제가 나와요. 다른 모둠을 누르면 바꿀 수 있어요." : "이 태블릿 한 대로 모둠이 함께 풀어요." }),
       h("div", { class: "isl-grp-pick__list" }, lobby.names.map((nm, i) => {
         const other = lobby.taken[i] && lobby.taken[i] !== tab;
         return h("button", { class: `isl-grp-pick__b${i === mine ? " is-mine" : ""}`, type: "button", disabled: other,
