@@ -239,6 +239,9 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 .isl-lobby-art { position: fixed; z-index: 0; top: calc(var(--isl-menu-h) + 70px); right: 16px; bottom: 16px; width: min(62vw, 1000px); border-radius: var(--as-rad, 18px); overflow: hidden; pointer-events: none; }
 .isl-app:has(> .isl-lobby-art) > :not(.isl-lobby-art) { position: relative; z-index: 1; }
 .isl-app:has(> .isl-lobby-art) > :not(.isl-lobby-art, .isl-head) { margin-right: calc(min(62vw, 1000px) - 22vw); }
+/* 참가자 영역(모둠 카드·들어온 학생·빈 상자·학년 코드)은 그림 위에서도 또렷하게 그림자 */
+.isl-app:has(> .isl-lobby-art) :is(.isl-group, .isl-box, .ss-empty) { box-shadow: var(--as-sh, var(--ap-shadow)), var(--ap-shadow-lg); }
+.isl-app:has(> .isl-lobby-art) .ss-empty { background: var(--as-card, var(--ap-card)); }
 @media (max-width: 860px) { .isl-lobby-art { display: none; } .isl-app:has(> .isl-lobby-art) > :not(.isl-lobby-art, .isl-head) { margin-right: 0; } }
 .isl-turn__hero .isl-turn__join { position: relative; max-width: 420px; justify-self: end; box-shadow: var(--as-sh, var(--ap-shadow)); }
 /* 체험판 좁은 태블릿(861~1100px): 설정 7 : 그림(가입 안내) 3 으로 한 화면에 */
