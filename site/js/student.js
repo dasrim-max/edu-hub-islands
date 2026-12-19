@@ -10,7 +10,7 @@ import { ITEMS, ITEM_READY } from "./items.js";
 import { startPolling } from "/shared/poll.js";
 import { errorBox, loadingBox } from "/shared/dialog.js";
 import * as hubUtil from "/shared/util.js";
-import { plainText, questionText } from "/shared/quiz.js";
+import { plainText, questionText } from "/shared/quiz-text.js";   // 학생 화면은 문제 만들기 파일 없이 문구만
 import { renderQuestion, mountAnswer } from "/shared/quiz-answer.js";
 
 const POLL_MS = 2000;
