@@ -2,8 +2,8 @@
 // 같은 브라우저에서 교사 화면 탭과 학생 화면 탭이 같은 데이터를 봐요. 규칙·문제는 실제와 같은 site/js/rules.js·쌤허브 공통 /shared/quiz.js 를 써요.
 // 서버 함수(supabase/functions/islands-student/index.ts)와 DB 함수(islands_start·islands_join)가 하는 일을 흉내 내요.
 import { practiceProgress } from "../site/js/rules.js";
-import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, classMult, emptyTile, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach } from "../site/js/rules.js";
-import { isRight, makeQuestion, normPack } from "/shared/quiz.js";
+import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, emptyTile, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "../site/js/rules.js";
+import { answerText, isRight, makeQuestion, normPack, publicQuestion } from "/shared/quiz.js";
 
 const KEY = "isl-demo-v1";
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));

@@ -39,8 +39,8 @@ export function ptsStats(text) {
 }
 export const groupName = (t) => `${t + 1}모둠`;
 
-// 모둠 이름(별칭)은 names.js(순수 함수, 시험 가능)
-export { AUTO_NAMES, NAME_MAX, cleanName, fillNames, teamName } from "./names.js";
+// 모둠 이름(별칭)은 공통 /shared/teams.js(순수 함수, 시험 가능)
+export { AUTO_NAMES, NAME_MAX, cleanName, fillNames, teamName } from "/shared/teams.js";
 
 /** 누른 칸에 따라 정답이 하는 일(학생 화면 문구) */
 export const ACT_TEXT = {

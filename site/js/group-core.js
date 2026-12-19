@@ -1,8 +1,8 @@
 // 섬피스 바다모험 체험판 "모둠 태블릿 경기"(2026-12-19): 선생님 PC 가 판을 맡고(서버 없음), 모둠 태블릿(1~6대)은 답만 보내요.
 // PC: createGroupGame 으로 판을 돌리고 snapshot() 을 태블릿에 방송(group-link.js). 태블릿: teamState 로 우리 모둠 화면 상태를 만들어
 // 학생 화면(student.js)에 그대로 넘겨요(정식판 모둠경기와 같은 화면). 판 규칙은 rules.js 그대로.
-import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, emptyTile, generateMap, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
-import { isRight, makeQuestion, normPack, DEFAULT_PACK } from "/shared/quiz.js";
+import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, emptyTile, generateMap, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
+import { answerText, isRight, makeQuestion, normPack, publicQuestion, DEFAULT_PACK } from "/shared/quiz.js";
 
 /** 체험판 모둠 태블릿 경기 한도(사용량을 지키려고): 모둠(태블릿) 6개까지, 한 판 30분까지 */
 export const GROUP_MAX = 6, GROUP_MAX_MIN = 30;

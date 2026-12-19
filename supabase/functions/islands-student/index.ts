@@ -15,8 +15,8 @@
 // 반별 경기(class): 학생 팀 = 초대한 선생님 반(islands_classes). 팀 이름은 반 이름(labels), 칸마다 정답 수는 반 인원에 맞춤(mult, rules.classMult).
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
-import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, classMult, cleanAnswer, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach, PIRATE_STAGES, practiceProgress } from "./rules.js";
-import { isRight, makeQuestion, normPack } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
+import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach, PIRATE_STAGES, practiceProgress } from "./rules.js";
+import { answerText, cleanAnswer, isRight, makeQuestion, normPack, publicQuestion } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
 const ACTIONS = ["matches", "state", "answer", "item", "practice", "practice_save"];

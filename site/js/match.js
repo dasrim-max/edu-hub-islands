@@ -6,7 +6,7 @@ import { generateMap, scores, ranking, MAX_TEAMS, placeBoxes, boxesLeft, practic
 import { pirateImg, stageText } from "./pirates.js";
 import { createBoard, teamClass, seenByAny } from "./board.js";
 import { tilesFromRows } from "./api-teacher.js";
-import { startPolling } from "./poll.js";
+import { startPolling } from "/shared/poll.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
 
 const POLL_MS = 2000;

@@ -1,11 +1,11 @@
 // 섬피스 바다모험 "선생님 PC로 보기": 전자칠판이 없는 교실. 선생님 PC 에 QR 을 띄우고, 태블릿으로 찍으면
 // 그 태블릿이 차례 경기를 하고(모둠이 돌려 가며), 이 화면은 지도·차례·남은 시간·순위를 그대로 보여 줘요(보기만).
-// 연결은 relay.js(실시간 방송, 서버에 저장 없음). 받은 값은 믿지 않고 모양을 확인한 뒤 그려요(글자는 textContent).
+// 연결은 공통 /shared/relay.js(실시간 방송, 서버에 저장 없음). 받은 값은 믿지 않고 모양을 확인한 뒤 그려요(글자는 textContent).
 import { h, fill, clock, teamName, ptsStats } from "./common.js";
 import { cellCount } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { validGame, teamOf, roundOf, standings } from "./turn-core.js";
-import { newCode, openRelay } from "./relay.js";
+import { TURN_CH, newCode, openRelay } from "./codes.js";
 import { qrSvg } from "/shared/invite.js";
 import { openModal } from "/shared/dialog.js";
 import { plainText, questionText } from "/shared/quiz.js";
@@ -46,7 +46,7 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
 
   async function drawQr(box, big) {
     const svg = await qrSvg(url, "태블릿으로 찍는 QR").catch(() => null);
-    fill(box, svg, h("p", { class: big ? "isl-watch__code" : "isl-hint", text: `참여 코드 ${code.slice(0, 4)} ${code.slice(4)}` }));
+    fill(box, svg, h("p", { class: big ? "isl-watch__code" : "isl-hint", text: `연결 코드 ${code.slice(0, 4)} ${code.slice(4)}` }));
   }
   function waiting(setupNow = false) {
     mapHost.classList.add("is-wait");   // 경기 전: 지도 자리에 바다 그림
@@ -130,7 +130,7 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
     statusEl.textContent = "태블릿과 연결됨";
   }
   waiting();
-  openRelay(code, {
+  openRelay({ channel: TURN_CH, code, on: {
     map: (p) => { if (p && Number.isInteger(p.seed) && p.map && p.cfg) { base = p; connected(); render(); } },
     state: (p) => {
       if (!p || !p.g || !Number.isInteger(p.seed)) return;
@@ -142,10 +142,10 @@ export function mountWatch({ root, onBack, onTitle = () => {} }) {
     },
     panel: (p) => { if (p && typeof p === "object") { panel = p; drawPanel(); } },
     time: (p) => { if (state && p && Number.isFinite(p.left)) { state.g.left = p.left; state.phase = p.phase; recvAt = Date.now(); tickTime(); } },
-  }, (s) => {
+  }, onStatus: (s) => {
     if (s === "live") { statusEl.textContent = gotAny ? "태블릿과 연결됨" : "태블릿을 기다려요"; relay?.send("hello", {}); }
     else if (s === "off") statusEl.textContent = "연결이 끊겼어요. 새로고침해 주세요";
-  }).then((r) => { relay = r; if (r.live) r.send("hello", {}); })
+  } }).then((r) => { relay = r; if (r.live) r.send("hello", {}); })
     .catch(() => { statusEl.textContent = "연결할 수 없어요. 인터넷을 확인해 주세요"; });
   timer = setInterval(tickTime, 250);
 

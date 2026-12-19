@@ -24,10 +24,6 @@
   <meta name="apple-mobile-web-app-title" content="섬피스">
   <link rel="icon" href="img/icon-192.png">
   <link rel="apple-touch-icon" href="img/icon-180.png">
-  <script>
-    /* 크롬(안드로이드·PC)이 "설치할 수 있어요"를 알려 주면 잡아 두었다가 [앱으로 설치] 단추로 띄워요(js/install.js) */
-    addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__islInstall = e; document.dispatchEvent(new Event("isl:installable")); });
-  </script>
 </head>
 <!-- 섬피스 바다모험: 교사(경기 목록·경기) / 학생(?as=student&c=…). 화면 틀은 애플 기본 스타일, 바다 판 그림은 islands-art.css. 관리자 앱 등록 표에 스타일 번호를 넣으면 initHub·initStudent 가 <html data-app-style> 로 넣어요 -->
 <body class="ss-appwin isl-body">

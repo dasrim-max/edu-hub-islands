@@ -23,12 +23,12 @@ test("문제(공통 모듈): 옛 섬피스 꾸러미도 읽고, 모든 차시에
   for (const id of all) for (let i = 0; i < 200; i++) {
     const q = P.makeQuestion({ v: 2, lessons: [id] }, rnd);
     // 학생이 낼 모양(입력칸 값)으로 정답을 만들어 채점: 정수·소수 글자, 분수 { w, n, d }(대분수 꼴), 두 칸 [앞, 뒤]
-    const txt = R.answerText(q);
+    const txt = P.answerText(q);
     const fr = q.f === "frac" ? txt.match(/^(?:(\d+) )?(\d+)\/(\d+)$/) : null;
     const input = q.f === "frac" ? (fr ? { w: fr[1] || "", n: fr[2], d: fr[3] } : { w: txt, n: "", d: "" })
       : q.f === "two" ? q.a.map(String) : String(q.a);
-    assert.ok(typeof q.t === "string" && q.k && txt && P.isRight(q, R.cleanAnswer(input)), `${id} ${q.t} → ${txt}`);
-    const pub = R.publicQuestion(q, 3);
+    assert.ok(typeof q.t === "string" && q.k && txt && P.isRight(q, P.cleanAnswer(input)), `${id} ${q.t} → ${txt}`);
+    const pub = P.publicQuestion(q, 3);
     assert.ok(!("a" in pub) && pub.n === 3 && pub.s === q.s && pub.f === q.f && (q.f !== "choice" || (Array.isArray(pub.c) && pub.c.includes(q.a))), `${id} 학생에게 정답을 보내지 않음(객관식은 보기 c 를 보냄)`);
   }
 });
@@ -234,7 +234,7 @@ test("차례 경기: 보호 시간은 경기 시계로(쉬는 동안 멈춤)", (
   assert.equal(R.actionFor(g.map, g.st, 1, land, g.ms).kind, "capture");
 });
 
-import * as N from "../../../site/js/names.js";
+import * as N from "../_shared/teams.js";   // 공통 모둠 이름(/shared/teams.js 의 서버 사본)
 test("모둠 이름: 다듬기·빈칸과 겹침은 자동 이름·화면 이름", () => {
   assert.equal(N.cleanName("  햇살   모둠 "), "햇살");
   assert.equal(N.cleanName("일곱글자넘는이름"), "일곱글자넘는");

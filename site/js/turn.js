@@ -3,26 +3,28 @@
 // 문제는 한꺼번에 4개가 보여요: 한 학생이 첫 문제를 누르는 동안 다른 모둠원이 다음 문제를 미리 풀어 둬요.
 // guest = 쌤허브 로그인 없이 연 체험판(끝나면 가입 안내). 교사(로그인)는 경기 목록의 "한 대로 차례 경기"로 들어와요.
 // 이 화면은 교실 큰 화면용이라 글자·단추를 크게 해요(학생 화면 기준 20px·52px 이상).
-import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME, QUIZ_GRADES, TRIAL_GROUP } from "./common.js";
-import { isRight, normPack, packLabel, plainText, questionText } from "/shared/quiz.js";
+import { h, fill, ptsStats, iconUrl, ACT_TEXT, clock, teamName, fillNames, NAME_MAX, APP_NAME, QUIZ_GRADES, TRIAL_GROUP, SLUG } from "./common.js";
+import { answerText, isRight, normPack, packLabel, plainText, questionText } from "/shared/quiz.js";
 import { renderQuestion, mountAnswer } from "/shared/quiz-answer.js";
 import { mountQuizPicker } from "/shared/quiz-picker.js";
-import { answerText, tileName, VORTEX, LAND } from "./rules.js";
+import { tileName, VORTEX, LAND } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { TURN_GROUPS, TURN_SECS, MIN_SEC, MAX_SEC, okSec, TURN_ROUNDS, MAP_SIZES, mapCells, ITEMS, ITEM_READY, armedOf, useItem, normTurnCfg, estimateMin, newGame, validGame, fillQueue,
   teamOf, roundOf, isOver, answer, advance, nextTurn, standings } from "./turn-core.js";
 import { ask, errorBox, openModal } from "/shared/dialog.js";
-import { openRelay, isCode } from "./relay.js";
+import { TURN_CH, openRelay, isCode } from "./codes.js";
 import { mountWatch } from "./watch.js";
 import { mountGroupHost } from "./group.js";
 import { GROUP_MINUTES } from "./group-core.js";
-import { isTouch, installButton, askLinkCode } from "./install.js";
+import { isTouch, installButton, askLinkCode } from "/shared/install.js";
 import { local } from "/shared/local.js";
+import { reserveTrial, showQuotaScreen } from "/shared/quota.js";
 
 const store = local("islands");
 const SAVE_KEY = "turn-game", CFG_KEY = "turn-last";
 const LOGIN_URL = `/login.html?next=${encodeURIComponent("/islands/?launch=hub")}`;
 const HUB_URL = "/islands/?launch=hub";
+const LINK_TEXT = "선생님 PC에서 체험판을 열고 [태블릿으로 하기(QR)]를 누르면 QR 아래에 연결 코드가 보여요. QR을 찍어도 되고, 코드를 넣어도 돼요.";
 const ZOOM = 1.3;   // 차례 경기 지도는 조금 더 높은 곳에서 봐요(보이는 둘레가 약 30% 넓게): 탐험할 안개가 넓게 보이게
 
 export function mountTurn({ root, guest = false, onBack = null, onTitle = () => {}, link = null, qr = false }) {
@@ -42,10 +44,10 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
   let relay = null, lastSent = "", lastTime = 0;
   const linkEl = h("span", { class: "isl-hint isl-turn__link", text: code ? "선생님 PC 연결 중…" : "" });
   if (code) {
-    openRelay(code, { hello: () => pushAll() }, (st) => {
+    openRelay({ channel: TURN_CH, code, on: { hello: () => pushAll() }, onStatus: (st) => {
       linkEl.textContent = st === "live" ? "● 선생님 PC와 연결됨" : st === "off" ? "선생님 PC 연결 끊김" : "선생님 PC 연결 중…";
       if (st === "live") pushAll();
-    }).then((r) => { relay = r; if (r.live) pushAll(); }).catch(() => { linkEl.textContent = "선생님 PC와 연결할 수 없어요(이 태블릿에서는 그대로 할 수 있어요)"; });
+    } }).then((r) => { relay = r; if (r.live) pushAll(); }).catch(() => { linkEl.textContent = "선생님 PC와 연결할 수 없어요(이 태블릿에서는 그대로 할 수 있어요)"; });
   }
   function pushAll() {
     if (!relay) return;
@@ -154,13 +156,23 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const sizeHint = () => { sizeEl.textContent = `${cfg.groups}모둠이면 지도 ${mapCells(cfg)}칸 · 처음에는 항구 둘레만 보이고 나머지는 안개예요`; };
     sizeHint();
     const err = h("div", { class: "isl-formerr" });
-    const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: () => {
+    const startBtn = h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "경기 시작", onclick: async () => {
       if (!pack) { fill(err, errorBox("문제 범위에서 차시를 하나 이상 골라 주세요.")); return; }
       if (!normPack(pack, { oneGrade: true })) { fill(err, errorBox("문제 범위는 한 학년(한 교과서)에서만 골라 주세요.")); return; }
       if (way === "group") {
         cfg = normTurnCfg({ ...cfg, pack, names: fillNames(names, cfg.groups) });
         store.set(CFG_KEY, cfg); store.set("group-min", gmin);
+        // 쌤허브 앱 사용량 한도: 이번 달 체험판 몫에서 모둠 태블릿 수 × 경기 시간을 떼어 둬요(인터넷 문제로 확인 못 하면 그냥 열림)
+        startBtn.disabled = true; fill(err);
+        const q = await reserveTrial(SLUG, { devices: cfg.groups, minutes: gmin });
+        startBtn.disabled = false;
+        if (!q.ok && q.error === "too_many") { fill(err, errorBox(q.message || "지금은 체험판 경기를 더 열 수 없어요. 잠시 뒤 다시 해 주세요.")); return; }
         destroy();
+        if (!q.ok) {
+          showQuotaScreen(q, { root }).querySelector(".ss-quota__card")
+            ?.append(h("button", { class: "ss-btn", type: "button", text: "처음으로", onclick: () => mountTurn({ root, guest, onBack, onTitle }) }));
+          return;
+        }
         mountGroupHost({ root, cfg: { pack, groups: cfg.groups, names: cfg.names, minutes: gmin, grow: MAP_SIZES.find((x) => x.id === cfg.size)?.more ?? 0 },
           onBack: () => mountTurn({ root, guest, onBack, onTitle }), onTitle });
         return;
@@ -200,10 +212,10 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       onBack ? h("button", { class: "ss-btn ss-btn--ghost isl-menu-btn", type: "button", text: "← 경기 목록", onclick: () => leave() }) : null,
       h("span", { class: "isl-head__sp" }),
       code ? linkEl
-        // 태블릿(설치한 앱 포함): 선생님 PC 화면의 참여 코드로 연결. PC: QR 띄우기
-        : isTouch ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "선생님 PC 연결", onclick: () => askLinkCode((c) => { location.href = `?link=${c}`; }) })
+        // 태블릿(설치한 앱 포함): 선생님 PC 화면의 연결 코드로 연결. PC: QR 띄우기
+        : isTouch ? h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "선생님 PC 연결", onclick: () => askLinkCode({ text: LINK_TEXT, onCode: (c) => { location.href = `?link=${c}`; } }) })
         : h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "태블릿으로 하기(QR)", title: "전자칠판이 없을 때: 이 PC 에 QR 을 띄우고, 태블릿으로 찍어 모둠이 돌려 가며 풀어요", onclick: () => watch() }),
-      isTouch ? installButton() : null,
+      isTouch ? installButton({ appName: "섬피스", className: "isl-menu-btn" }) : null,
       guest ? h("a", { class: "ss-btn isl-menu-btn", href: HUB_URL, text: "쌤허브 선생님 로그인" }) : null);
     // 왼쪽 = 설정(한 화면에), 오른쪽 = 바다 그림(왼쪽으로 갈수록 바탕에 스며들게). 체험판 가입 안내는 그림 위 카드로
     const hero = h("div", { class: "isl-turn__hero" },

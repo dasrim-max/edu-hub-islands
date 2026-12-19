@@ -1,8 +1,8 @@
 // 섬피스 바다모험 해적 도전(개인 연습): 학생 기기 안에서만 도는 판(서버 없음). 한 판이 끝나면 결과만 서버(practice_save)에 남겨요.
 // 학생 화면(student.js)이 쓰는 학생 api(state·answer·item·forgetMap)와 같은 모양이라, 화면은 정식판 개인 경기와 같아요.
 // 나 = 팀 0, 해적(컴퓨터) = 팀 1. 해적은 단계마다 정한 빠르기·정확도로 땅을 넓혀요(판 규칙은 rules.js 그대로).
-import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, emptyTile, generateMap, hit, placeBoxes, publicQuestion, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
-import { isRight, makeQuestion, normPack, DEFAULT_PACK } from "/shared/quiz.js";
+import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, emptyTile, generateMap, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "./rules.js";
+import { answerText, isRight, makeQuestion, normPack, publicQuestion, DEFAULT_PACK } from "/shared/quiz.js";
 
 /** 해적 단계(lv 0~9 = 1~10단계): ms = 해적이 한 문제를 푸는 데 걸리는 시간, acc = 맞힐 확률. 단계가 오를수록 빠르고 정확해요 */
 export const BOT = [

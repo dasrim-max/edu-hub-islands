@@ -1,7 +1,7 @@
 // 섬피스 바다모험 체험판 "모둠 태블릿 경기"(2026-12-19): 로그인 없이, 선생님 PC 가 판을 맡고 모둠마다 태블릿 한 대(1~6대).
 //   PC(mountGroupHost): QR·연결 코드 → 모둠 태블릿 연결 기다리기 → 경기(지도·순위·남은 시간) → 끝(순위·가입 안내)
 //   태블릿(mountGroupJoin): QR(?link=G…)로 들어와 우리 모둠 고르기 → 기다리기 → 정식판 모둠경기와 같은 학생 화면(student.js)
-// 연결은 실시간 방송(relay.js, 채널 isl-grp-코드)으로 전달만 해요. 서버(DB)에 저장하지 않고, PC 창을 닫으면 끝나요.
+// 연결은 실시간 방송(공통 /shared/relay.js, 채널 isl-grp-코드)으로 전달만 해요. 서버(DB)에 저장하지 않고, PC 창을 닫으면 끝나요.
 // 학생 정보는 없어요(모둠 이름만). 받은 값은 모양을 확인한 뒤 쓰고, 글자는 textContent 로만 넣어요.
 // 사용량을 지키려고: 태블릿 6대·한 판 30분까지, PC 가 보내는 판은 0.4초에 한 번까지(+3초마다 한 번).
 import { h, fill, clock, teamName } from "./common.js";
@@ -9,11 +9,10 @@ import { cellCount, ITEM_IDS } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { createGroupGame, okSnap, teamState, GROUP_MAX } from "./group-core.js";
 import { mountStudent } from "./student.js";
-import { newGroupCode, openRelay } from "./relay.js";
+import { GROUP_CH, newGroupCode, openRelay } from "./codes.js";
 import { qrSvg } from "/shared/invite.js";
 import { ask, emptyBox } from "/shared/dialog.js";
 
-const PREFIX = "isl-grp-";
 const LOGIN_URL = `/login.html?next=${encodeURIComponent("/islands/?launch=hub")}`;
 const SEND_GAP = 400, BEAT = 3000;
 const str = (x, max = 40) => (typeof x === "string" ? x.slice(0, max) : "");
@@ -92,11 +91,11 @@ export function mountGroupHost({ root, cfg, onBack, onTitle = () => {} }) {
       soon();
     },
   };
-  openRelay(code, on, (s) => {
+  openRelay({ channel: GROUP_CH, code, on, onStatus: (s) => {
     live = s === "live";
     statusEl.textContent = live ? "● 연결 준비됨" : s === "off" ? "연결이 끊겼어요. 다시 연결하는 중…" : "연결 준비 중…";
     if (live) { if (game) { sendMap(); sendSnap(); } else sendLobby(); }
-  }, { prefix: PREFIX }).then((r) => { relay = r; if (closed) r.close(); else if (r.live) sendLobby(); })
+  } }).then((r) => { relay = r; if (closed) r.close(); else if (r.live) sendLobby(); })
     .catch(() => { statusEl.textContent = "연결할 수 없어요. 인터넷 연결을 확인해 주세요."; });
   beat = setInterval(() => { if (phase === "lobby") sendLobby(); else if (game) sendSnap(); }, BEAT);
   const bye = () => send("bye", {});
@@ -303,10 +302,10 @@ export function mountGroupJoin({ root, code, onTitle = () => {} }) {
         h("p", { class: "isl-stu__tip", text: "선생님이 새로 QR을 띄우면 다시 찍어요." })));
     },
   };
-  openRelay(code, on, (s) => {
+  openRelay({ channel: GROUP_CH, code, on, onStatus: (s) => {
     if (s === "live") { send("j", {}); if (!lobby && !last) statusEl.textContent = "선생님 PC를 찾는 중이에요…"; }
     else if (!view) statusEl.textContent = "연결이 끊겼어요. 다시 연결하는 중이에요…";
-  }, { prefix: PREFIX }).then((r) => { relay = r; if (r.live) send("j", {}); })
+  } }).then((r) => { relay = r; if (r.live) send("j", {}); })
     .catch(() => { statusEl.textContent = "연결할 수 없어요. 인터넷 연결을 확인해 주세요."; });
   // 선생님 PC 소식이 한동안 없으면 다시 알려요
   setInterval(() => { if (!gone && Date.now() - lastAt > 6000) send("j", {}); }, 4000);

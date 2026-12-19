@@ -7,7 +7,7 @@ import { tileName } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { tilesFromView } from "./api-student.js";
 import { ITEMS, ITEM_READY } from "./turn-core.js";
-import { startPolling } from "./poll.js";
+import { startPolling } from "/shared/poll.js";
 import { errorBox, loadingBox } from "/shared/dialog.js";
 import * as hubUtil from "/shared/util.js";
 import { plainText, questionText } from "/shared/quiz.js";

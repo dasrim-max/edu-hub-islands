@@ -342,7 +342,6 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { padding-top: calc(var(--isl-menu-h) + 4px); }
 
 /* 웹앱 설치: 아이패드 "홈 화면에 추가" 안내 순서 */
-.isl-steps { margin: 0 0 12px; padding-left: 1.4em; display: grid; gap: 8px; line-height: 1.5; }
 
 /* 첫 화면 설정: 탭 아래를 한 구역으로 */
 .isl-home__panel { padding: 14px 16px 16px; border: 1px solid var(--ap-sep); border-radius: var(--as-rad, 18px); background: var(--as-card, var(--ap-card)); }

@@ -4,7 +4,7 @@
 // 보호 시간(GUARD_MS) 같은 시간은 "경기 시계"(차례가 진행된 시간만 더한 값)로 재요. 쉬는 동안에는 시계가 멈춰요.
 import { generateMap, mapRadius, cellCount, emptyTile, actionFor, hit, scores, ranking, rng, grid, teamView, widenReach, placeBoxes, SEA } from "./rules.js";
 import { makeQuestion, normPack, DEFAULT_PACK } from "/shared/quiz.js";   // 쌤허브 공통 문제 만들기(시험 때는 test-hooks.mjs 가 _shared 사본으로 이어 줌)
-import { cleanName } from "./names.js";
+import { cleanName } from "/shared/teams.js";
 
 export const TURN_GROUPS = [2, 3, 4, 5, 6];
 export const TURN_SECS = [30, 45, 60, 90];   // 그 밖의 시간(예: 20초·2분)은 직접 넣기 칸에서
