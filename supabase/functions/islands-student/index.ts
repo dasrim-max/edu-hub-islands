@@ -6,6 +6,8 @@
 //   state    참가(처음이면 팀을 정함) + 지금 판·문제·순위. have_map: true 면 판 모양은 다시 보내지 않는다
 //   answer   지금 문제에 답하기 { qn, answer, tile } → 맞으면 고른 칸에 정답 하나를 더한다. 돌려주는 값은 state + result
 //   item     아이템 쓰기 { id: scope|step|double, tile(망원경으로 볼 칸) } → state + result { used }
+//   practice       개인 연습 방(mode practice): 설정(문제 범위·난이도·바꾸기 허용·한 판 시간) + 내 지난 기록
+//   practice_save  개인 연습 한 판 결과 { pack, lv, secs, correct, wrong, score, bot } (판은 학생 기기에서만 돌고, 결과만 남김)
 // 미스터리 상자: 판에서 정한 바다 칸(rules.placeBoxes). 그 칸에 처음 항로를 다 그은 팀이 아이템 하나를 가방에(팀 = 개인·모둠·반).
 //   한 칸 더(step)·정답 2배(double)는 한 번짜리(팀 모두 중 먼저 쓴 한 명이 쓰면 꺼짐), 망원경(scope)은 누른 칸과 둘레의 안개를 걷어요.
 // 채점은 서버에서만 한다(정답은 학생에게 보내지 않음). 같은 칸을 여럿이 동시에 채우면 ver 로 차례를 지킨다.
@@ -17,8 +19,9 @@ import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, answerText, boxesLeft, classMult, 
 import { isRight, makeQuestion, normPack } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
-const ACTIONS = ["matches", "state", "answer", "item"];
-const M_COLS = "id, teacher_id, mode, groups, names, pack, minutes, status, started_at, ends_at, ended_at";
+const ACTIONS = ["matches", "state", "answer", "item", "practice", "practice_save"];
+const M_COLS = "id, teacher_id, mode, groups, names, pack, minutes, status, started_at, ends_at, ended_at, practice";
+const PRACTICE_GAP_MS = 20_000;   // 개인 연습 결과는 한 학생이 20초에 한 번까지
 const STUDENT = "student:students(id, grade, class_no, number, nickname)";
 const SEEN_EVERY_MS = 30_000;
 const GROUP = (t: number) => `${t + 1}모둠`;
@@ -63,6 +66,38 @@ Deno.serve(async (req: Request) => {
   }
   const teamLabel = (t: number) => (isClass ? labels[t] ?? `학급 ${t + 1}` : GROUP(t));
   const me = s.student_id;
+
+  // 개인 연습 방: 판은 학생 기기에서 돌고, 서버는 설정을 주고 결과만 남긴다(islands_join·판·칸 없음)
+  if (match.mode === "practice") return practice();
+  if (action === "practice" || action === "practice_save") return fail(400, "bad_request", "개인 연습 방이 아니에요.");
+
+  async function practice() {
+    const set = match.practice && typeof match.practice === "object" ? match.practice : {};
+    const lvSet = [0, 1, 2].includes(Number(set.lv)) ? Number(set.lv) : 1;
+    const free = set.free !== false;
+    const mine = async () => {
+      const { data } = await admin.from("islands_practice_runs").select("correct, won").eq("match_id", match.id).eq("student_id", me).limit(1000);
+      const rows = data ?? [];
+      return { runs: rows.length, wins: rows.filter((x: Any) => x.won).length, best: rows.reduce((a: number, x: Any) => Math.max(a, x.correct), 0) };
+    };
+    if (action === "practice_save") {
+      if (match.status === "ended") return fail(409, "ended", "선생님이 연습 방을 닫았어요. 기록은 남지 않았어요.");
+      const { data: lastRun } = await admin.from("islands_practice_runs").select("created_at").eq("match_id", match.id).eq("student_id", me)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (lastRun && Date.now() - new Date(lastRun.created_at).getTime() < PRACTICE_GAP_MS) return fail(429, "too_fast", "잠깐 뒤에 다시 해 주세요.");
+      const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
+      const pack = free ? (normPack(b.pack) ?? match.pack) : match.pack;
+      const lv = free && [0, 1, 2].includes(Number(b.lv)) ? Number(b.lv) : lvSet;
+      const secs = int(b.secs, 0, Math.min(3700, match.minutes * 60 + 30));
+      const correct = int(b.correct, 0, Math.min(2000, secs)), wrong = int(b.wrong, 0, Math.min(2000, secs));
+      const score = int(b.score, 0, 9999), bot = int(b.bot, 0, 9999);
+      if (JSON.stringify(pack).length > 4000) return fail(400, "bad_request", "문제 범위가 너무 길어요.");
+      const { error } = await admin.from("islands_practice_runs").insert({ match_id: match.id, student_id: me, pack, lv, secs, correct, wrong, score, bot, won: score > bot });
+      if (error) return fail(500, "server_error", "기록을 남기지 못했어요. 다시 해 주세요.");
+      return json(req, { ok: true, saved: true, mine: await mine() });
+    }
+    return json(req, { ok: true, mode: "practice", status: match.status === "ended" ? "ended" : "open", pack: match.pack, lv: lvSet, free, minutes: match.minutes, mine: await mine() });
+  }
 
   // 참가: 처음이면 팀을 정한다(경기를 잠그고 한 번만)
   let player: Any;

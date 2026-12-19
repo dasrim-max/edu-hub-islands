@@ -2,7 +2,7 @@
 // 화면 파일(HTML·CSS·JS·그림·글꼴)만 저장해 아이콘으로 빨리 열고, 인터넷이 잠깐 끊겨도 체험판(이 기기에서 하는 차례 경기) 화면이 뜨게 해요.
 // 늘 인터넷에서 먼저 새로 받고(최신 유지), 3초 넘게 걸리거나 안 되면 저장본을 써요.
 // 서버(Supabase) 요청·학생 정보는 다루지 않아요: 같은 사이트의 /islands/·/shared/ 파일만.
-const CACHE = "isl-v26";
+const CACHE = "isl-v27";
 const SHELL = [
   "/islands/", "/islands/index.html", "/islands/manifest.webmanifest",
   "/islands/css/islands.css", "/islands/css/islands-art.css",
@@ -11,7 +11,7 @@ const SHELL = [
   ...["tex-grass", "tex-sea", "tex-route", "tex-deep", "tex-shallow", "tex-sand", "tex-cliff", "prop-pine", "prop-home", "prop-roundtree", "prop-fruit", "prop-palm", "prop-flowers",
     "prop-rock", "prop-bush", "prop-cloud", "prop-storm", "prop-wave", "prop-sparkle", "prop-fish", "prop-vortex", "prop-bottle", "prop-sign"]
     .map((f) => `/islands/img/map/${f}.webp`),
-  ...["main", "common", "turn", "turn-core", "watch", "relay", "board", "rules", "names", "install"].map((f) => `/islands/js/${f}.js`),
+  ...["main", "common", "turn", "turn-core", "watch", "relay", "board", "rules", "names", "install", "practice", "practice-core"].map((f) => `/islands/js/${f}.js`),
   "/shared/ui/js/theme.js", "/shared/ui/js/ui.js",
   ...["tokens", "components", "fonts", "skin-apple", "app-styles", "app-window"].map((f) => `/shared/ui/css/${f}.css`),
   ...["app", "config", "dialog", "local", "pick", "ui", "util", "design", "quiz", "quiz-kinds", "quiz-kinds-34", "quiz-kinds-56", "quiz-kinds-fd", "quiz-kinds-mc", "quiz-kinds-geo", "quiz-kinds-box", "quiz-kinds-word", "quiz-figure", "quiz-curriculum", "quiz-curriculum-2", "quiz-curriculum-mc", "quiz-picker", "quiz-answer"].map((f) => `/shared/${f}.js`),

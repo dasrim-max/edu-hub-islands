@@ -32,22 +32,25 @@ export const teacher = {
   async listMatches() {
     sync(); await delay();
     return db.matches.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).map((m) => {
+      if (m.mode === "practice") { const rs = (db.runs ||= []).filter((r) => r.match_id === m.id); return { ...m, players: new Set(rs.map((r) => r.student_id)).size, correct: rs.reduce((s, r) => s + r.correct, 0) }; }
       const ps = db.players.filter((p) => p.match_id === m.id);
       return { ...m, players: ps.length, correct: ps.reduce((s, p) => s + p.correct, 0) };
     });
   },
   async getMatch(id) { sync(); await delay(); return matchOf(id) || null; },
-  async createMatch({ mode, groups, pack, minutes, names = [] }) {
+  async createMatch({ mode, groups, pack, minutes, names = [], practice = null }) {
     sync();
     if (db.matches.some((m) => m.status !== "ended")) fail("이미 열린 경기가 있어요.", "23505");
-    const cls = mode === "class";
-    const m = { id: uid(), teacher_id: ME, code: cls ? "K7M2QX" : null, mode, groups: mode === "solo" || cls ? null : groups, names: mode === "solo" || cls ? [] : names, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null };
+    const cls = mode === "class", pr = mode === "practice";
+    const m = { id: uid(), teacher_id: ME, code: cls ? "K7M2QX" : null, mode, groups: mode === "solo" || cls || pr ? null : groups, names: mode === "solo" || cls || pr ? [] : names, pack, minutes, status: "lobby", assign: {}, map: null, created_at: new Date().toISOString(), started_at: null, ends_at: null, ended_at: null,
+      practice: pr ? { lv: practice?.lv ?? 1, free: practice?.free !== false } : null };
     db.matches.push(m);
     if (cls) (db.classes ||= []).push({ match_id: m.id, team: 0, label: "2학년 3반", teacher_id: ME });
     save(); return m;
   },
   async deleteMatch(id) { sync(); for (const k of ["players", "teams", "tiles"]) db[k] = db[k].filter((x) => x.match_id !== id); db.matches = db.matches.filter((m) => m.id !== id); save(); },
   async endMatch(id) { sync(); const m = matchOf(id); if (m && m.status !== "ended") { m.status = "ended"; m.ended_at = new Date().toISOString(); save(); } },
+  async loadRuns(id) { sync(); await delay(); return (db.runs ||= []).filter((r) => r.match_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((r) => ({ ...r, student: stuOf(r.student_id) })); },
   async start(id, map) {
     sync();
     const m = matchOf(id);
@@ -164,6 +167,7 @@ export function createStudentApi({ studentId, matchId }) {
     async state() {
       await delay();
       const m = ctx();
+      if (m.mode === "practice") return { ok: true, mode: "practice", status: m.status === "ended" ? "ended" : "open" };
       let p;
       try { p = join(m, studentId); } catch (e) { if (e.message === "ended") return { ok: true, status: "ended", joined: false }; throw e; }
       ensureQ(m, p);
@@ -243,5 +247,31 @@ export function botTick() {
     p.correct += right ? 1 : 0; p.wrong += right ? 0 : 1;
     if (right) applyHit(m, p.team, acts[0].i);
   }
+  save();
+}
+
+/** 시안: 개인 연습 방 서버 함수(practice·practice_save) 흉내 → me.call 로 씀 */
+export function practiceCall(studentId, body) {
+  sync();
+  const m = matchOf(body.content_id) || db.matches.find((x) => x.mode === "practice" && x.status !== "ended");
+  if (!m || m.mode !== "practice") fail("개인 연습 방이 아니에요.");
+  const rs = (db.runs ||= []).filter((r) => r.match_id === m.id && r.student_id === studentId);
+  const mine = () => { const l = db.runs.filter((r) => r.match_id === m.id && r.student_id === studentId); return { runs: l.length, wins: l.filter((r) => r.won).length, best: l.reduce((a, r) => Math.max(a, r.correct), 0) }; };
+  if (body.action === "practice_save") {
+    if (m.status === "ended") fail("선생님이 연습 방을 닫았어요. 기록은 남지 않았어요.");
+    const free = m.practice?.free !== false;
+    db.runs.push({ id: db.runs.length + 1, match_id: m.id, student_id: studentId, pack: free ? body.pack : m.pack, lv: free ? body.lv : m.practice.lv, secs: body.secs, correct: body.correct, wrong: body.wrong, score: body.score, bot: body.bot, won: body.score > body.bot, created_at: new Date().toISOString() });
+    save(); void rs;
+    return { ok: true, saved: true, mine: mine() };
+  }
+  return { ok: true, mode: "practice", status: m.status === "ended" ? "ended" : "open", pack: m.pack, lv: m.practice?.lv ?? 1, free: m.practice?.free !== false, minutes: m.minutes, mine: mine() };
+}
+/** 시안: 개인 연습 결과 넣기 */
+export function fakeRuns(n = 4) {
+  sync();
+  const m = db.matches.find((x) => x.mode === "practice");
+  if (!m) return;
+  db.runs ||= [];
+  STUDENTS.slice(1, 1 + n).forEach((s, i) => { for (let k = 0; k <= i % 3; k++) { const c = 8 + ((i * 5 + k * 3) % 12); db.runs.push({ id: db.runs.length + 1, match_id: m.id, student_id: s.id, pack: m.pack, lv: (i + k) % 3, secs: m.minutes * 60, correct: c, wrong: (i + k) % 5, score: c - 2, bot: 9, won: c - 2 > 9, created_at: new Date(Date.now() - (i * 3 + k) * 60000).toISOString() }); } });
   save();
 }

@@ -377,3 +377,35 @@ test("미스터리 상자: 판마다 같은 자리, 항구와 떨어지고 서�
   assert.deepEqual(R.scopeCells(map, a[0]).sort(), [a[0], ...g.nb[a[0]]].sort());
   assert.deepEqual(R.ITEM_IDS, ["scope", "step", "double"]);
 });
+
+test("개인 연습: 컴퓨터는 난이도가 높을수록 더 많이 풀고, 시간이 다 되면 끝나고, 결과는 서버로 보낼 모양", async () => {
+  const { createPractice, BOT } = await import("../../../site/js/practice-core.js");
+  const run = async (lv: number) => {
+    let t = 1_000_000;
+    const g = createPractice({ pack: { v: 2, kinds: ["add.le9"] }, lv, minutes: 3, rnd: R.rng(5), clock: () => t });
+    let s = await g.state();
+    const map = s.map;
+    assert.equal(s.mode, "practice"); assert.equal(s.status, "running"); assert.ok(s.map); assert.equal(s.homes.length, 2);
+    assert.equal(s.question.a, undefined, "정답은 화면에 보내지 않아요");
+    // 학생: 6초마다 정답, 할 수 있는 칸 중 첫 칸
+    while (t < 1_000_000 + 3 * 60_000) {
+      t += 6000;
+      s = await g.state();
+      if (s.status !== "running") break;
+      const st = s.tiles.map((x: number[]) => ({ o: x[0], l: x[1], g: 0, p: x[2] ? { 0: x[2] } : {}, rt: x[3] ? [0] : [], sn: x[4] ? [0] : [] }));
+      const view = R.teamView(map, st, 0);
+      const i = st.findIndex((_: unknown, k: number) => R.actionFor(map, st, 0, k, t, view).kind !== "none");
+      // 정답 맞히기: 문제를 다시 만들 수 없으니, 엔진 안의 문제 번호로 아무 답(틀림)도 시험
+      await g.answer(s.question.n, "0", i);
+    }
+    t += 10_000;
+    s = await g.state();
+    assert.equal(s.status, "ended");
+    const r = g.result();
+    assert.equal(r.lv, lv); assert.equal(r.secs, 180); assert.ok(r.correct + r.wrong > 20);
+    return r;
+  };
+  const easy = await run(0), hard = await run(2);
+  assert.ok(hard.bot > easy.bot, `어려움(${hard.bot})이 쉬움(${easy.bot})보다 점수가 높아요`);
+  assert.equal(BOT.length, 3);
+});

@@ -335,7 +335,7 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
 /* 태블릿 가로(1300px 이하): 설정 · 만든 경기 · 그림을 7 : 3 : 3 으로(그림은 늘 보여요, 2026-12-17 운영 교사) */
 @media (max-width: 1300px) { .isl-home3 { grid-template-columns: minmax(0, 7fr) minmax(220px, 3fr) minmax(0, 3fr); gap: 16px; } }
 @media (max-width: 860px) { .isl-home3 { grid-template-columns: minmax(0, 1fr); min-height: 0; } .isl-home__lv { grid-template-columns: minmax(0, 1fr); } }
-.isl-home__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px 0; }   /* 뒤 바탕 띠 없이 단추만 */
+.isl-home__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 0; }   /* 뒤 바탕 띠 없이 단추만 */
 .isl-home__set .isl-home__tabs .isl-seg__b span { display: flex; min-height: 48px; font-size: 18px; justify-content: center; }
 .isl-home__hint { min-height: 2.6em; }
 /* 왼쪽 위 앱 이름표 자리를 비워요(이름표 아래에서 시작) */
@@ -644,3 +644,56 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 /* 체험판 차례 시간의 "직접 ○초" 칸: 단추 줄 높이에 맞춤(옆 칸 줄바꿈에 늘어나지 않게) */
 .isl-turn__form .isl-seg > .isl-home__own { align-self: center; height: auto; }
 .isl-turn__form .isl-home__min { width: 36px; }   /* 초는 세 자리까지(10~180) */
+
+/* ── 개인 연습(컴퓨터와 겨루기, 2026-12-19) ── */
+/* 학생 시작 화면: 한 화면에 하나, 글자 20px·터치 52px 이상 */
+.isl-prh { align-self: center; justify-self: center; width: min(760px, calc(100% - 32px)); margin: 24px auto; padding: 28px 32px; display: grid; gap: 20px; font-size: 20px;
+  background: var(--as-card, var(--ap-card)); color: var(--as-ink, var(--ap-text)); border-radius: var(--as-rad, 24px); box-shadow: var(--as-sh, var(--ap-shadow)); }
+.isl-prh__title { margin: 0; text-align: center; font: 800 32px/1.25 var(--as-fh, var(--ss-font-display)); }
+.isl-prh__who { margin: -10px 0 0; text-align: center; opacity: .75; }
+.isl-prh__row { display: grid; gap: 10px; }
+.isl-prh__lab { margin: 0; font-weight: 800; font-size: 22px; }
+.isl-prh__rng { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 16px; background: var(--as-bg, var(--ap-bg)); }
+.isl-prh__rng-nm { display: block; font-size: 21px; }
+.isl-prh__rng-who { display: block; font-size: 20px; opacity: .75; }
+.isl-prh__btn { min-height: 56px; font-size: 21px; padding: 0 22px; white-space: nowrap; }
+.isl-prh__lvs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.isl-prh__lv { display: grid; gap: 2px; place-items: center; min-height: 72px; padding: 8px; font: inherit; font-size: 22px; font-weight: 800; cursor: pointer;
+  border: var(--as-bw, 2px) solid var(--as-bd, var(--ap-line)); border-radius: 16px; background: var(--as-bg, var(--ap-bg)); color: var(--as-ink, var(--ap-text)); }
+.isl-prh__lv small { font-size: 20px; font-weight: 500; }
+.isl-prh__lv[aria-pressed="true"] { background: var(--as-acc, var(--ap-accent)); color: var(--as-on-acc, #fff); border-color: transparent; }
+.isl-prh__lv:disabled { cursor: default; opacity: .45; }
+.isl-prh__lv[aria-pressed="true"]:disabled { opacity: 1; }
+.isl-prh__lock { margin: 0; opacity: .75; }
+.isl-prh__go { min-height: 72px; font-size: 28px; }
+.isl-prh__rec { margin: 0; text-align: center; opacity: .75; }
+.isl-prh__end { display: grid; gap: 12px; justify-items: center; }
+.isl-prh__endbtns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.isl-prh__endbtns .ss-btn { min-height: 56px; font-size: 21px; }
+@media (max-width: 720px) {
+  .isl-prh { padding: 20px 16px; gap: 16px; }
+  .isl-prh__rng { flex-direction: column; align-items: stretch; }
+  .isl-prh__lv small { display: none; }
+}
+/* 낮은 가로 태블릿(높이 760px 이하): 스크롤 없이 한 화면에 */
+@media (max-height: 760px) and (min-width: 721px) {
+  .isl-prh { margin: 10px auto; padding: 16px 28px; gap: 12px; }
+  .isl-prh__title { font-size: 28px; }
+  .isl-prh__who { margin-top: -8px; }
+  .isl-prh__rng { padding: 10px 16px; }
+  .isl-prh__rng-nm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .isl-prh__lv { min-height: 60px; }
+  .isl-prh__go { min-height: 60px; font-size: 26px; }
+}
+@media (max-height: 640px) and (min-width: 721px) {
+  .isl-prh__lv small { display: none; }
+  .isl-prh__row { gap: 6px; }
+}
+/* 경기 위 줄: "6점 vs ● 컴퓨터(보통) 4점" */
+.isl-stu__vs { opacity: .6; font-weight: 700; }
+/* 교사 연습 방: 학생마다 결과 표 */
+.isl-prac { display: grid; gap: 10px; }
+.isl-prac__table { font-size: 16px; }
+.isl-prac__table th { font-size: 14px; }
+.isl-prac__n { text-align: right; font-variant-numeric: tabular-nums; }
+.isl-prac__who { min-height: 40px; white-space: nowrap; padding: 0 4px; font: inherit; font-weight: 700; color: var(--as-acc, var(--ap-accent)); background: none; border: 0; cursor: pointer; text-align: left; }

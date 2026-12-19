@@ -1,6 +1,6 @@
 // 교사 경기 화면 하나: 대기(학생 초대·모둠 보기) → 진행 중(교실 TV: 전체 지도 + 순위 + 남은 시간) → 끝(순위·시상대).
 // 학생 이름은 nameOf(이 컴퓨터의 실명 표, 없으면 "7번 · 파란고래"). 모둠경기는 모둠 점수만 순위에 보여요.
-import { h, fill, modeOf, clock, friendly, teamName, fillNames, NAME_MAX } from "./common.js";
+import { h, fill, modeOf, clock, friendly, teamName, fillNames, NAME_MAX, levelOf, when } from "./common.js";
 import { packLabel } from "/shared/quiz.js";
 import { generateMap, scores, ranking, MAX_TEAMS, placeBoxes, boxesLeft } from "./rules.js";
 import { createBoard, teamClass, seenByAny } from "./board.js";
@@ -28,7 +28,8 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     poll?.stop(); clearInterval(tick); tick = null;
     if (isClass()) classes = await api.loadClasses(match.id).catch(() => classes);
     const over = match.status === "running" && Date.parse(match.ends_at) <= Date.now();
-    if (match.status === "lobby") lobby();
+    if (match.mode === "practice") practiceRoom();
+    else if (match.status === "lobby") lobby();
     else if (match.status === "running" && !(over && !isHost())) running();   // 함께하는 반: 시간이 다 되면 끝 화면(끝내기는 연 선생님 화면이)
     else ended();
   }
@@ -322,6 +323,73 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
         h("span", { class: "isl-isle__who", text: [whole ? "섬 전체 차지 · 점수 2배" : who || "아직 주인 없음", fight ? `다투는 칸 ${fight}` : ""].filter(Boolean).join(" · ") }));
     });
     return h("section", { class: "isl-isles" }, h("h2", { class: "isl-sub", text: "섬별 현황" }), h("ul", { class: "isl-isles__list" }, rows), more);
+  }
+
+  // ── 개인 연습 방: 학생이 저마다 컴퓨터와 겨룬 결과(판마다 하나) ──
+  function practiceRoom() {
+    const open = match.status !== "ended";
+    view = "practice";
+    onTitle(open ? "개인 연습 방" : "닫힌 연습 방");
+    const set = match.practice || {};
+    const desc = `${packLabel(match.pack)} · 컴퓨터 ${levelOf(set.lv).label}${set.free === false ? "(선생님이 정한 대로)" : "(학생이 바꿀 수 있음)"} · 한 판 ${match.minutes}분${open ? "" : " · 닫힌 연습 방"}`;
+    const closeBtn = h("button", { class: "ss-btn isl-menu-btn", type: "button", text: "연습 방 닫기", onclick: () => closeRoom() });
+    const list = h("div", { class: "isl-prac", "aria-live": "polite" }, loadingBox("연습 결과를 불러오는 중이에요"));
+    const err = h("div", { class: "isl-formerr" });
+    fill(root,
+      h("header", { class: "isl-head" }, headTools(...(open ? [inviteBtn(), closeBtn] : [h("button", { class: "ss-btn ss-btn--main isl-menu-btn", type: "button", text: "같은 설정으로 새 연습 방", onclick: () => onNew(match) })])),
+        h("h1", { class: "isl-title", text: "개인 연습 · 컴퓨터와 겨루기" }),
+        h("p", { class: "isl-desc", text: open ? `${desc}. 학생 초대를 눌러 QR·참여 코드를 보여 주면 학생이 저마다 연습해요.` : desc })),
+      err, list);
+    let runs = [], key = "";
+    const pct = (a, b) => (a + b ? `${Math.round((a * 100) / (a + b))}%` : "-");
+    function draw() {
+      const k = runs.map((r) => r.id).join(",");
+      if (k === key && runs.length) return;
+      key = k;
+      if (!runs.length) { fill(list, emptyBox("아직 연습한 학생이 없어요", open ? "학생 초대를 눌러 QR을 보여 주세요. 학생이 한 판을 끝내면 여기에 결과가 모여요." : "이 연습 방에는 결과가 없어요.")); return; }
+      const by = new Map();
+      for (const r of runs) {   // 새것부터 → 첫 줄이 마지막 연습
+        const id = r.student_id || `gone-${r.id}`;
+        if (!by.has(id)) by.set(id, { student: r.student, list: [] });
+        by.get(id).list.push(r);
+      }
+      const rows = [...by.values()].sort((a, b) => (a.student?.number ?? 999) - (b.student?.number ?? 999));
+      const lessonText = (p) => packLabel(p);
+      fill(list, h("div", { class: "ss-table-wrap" }, h("table", { class: "ss-table isl-prac__table" },
+        h("thead", {}, h("tr", {}, ...["학생", "한 판", "이긴 판", "정답", "정답률", "마지막 난이도", "마지막 범위", "마지막 연습"].map((t) => h("th", { scope: "col", text: t })))),
+        h("tbody", {}, rows.map((g) => {
+          const last = g.list[0];
+          const c = g.list.reduce((a, r) => a + r.correct, 0), w = g.list.reduce((a, r) => a + r.wrong, 0);
+          return h("tr", {},
+            h("td", {}, h("button", { class: "isl-prac__who", type: "button", text: who(g.student), onclick: () => detail(g) })),
+            h("td", { class: "isl-prac__n", text: `${g.list.length}` }),
+            h("td", { class: "isl-prac__n", text: `${g.list.filter((r) => r.won).length}` }),
+            h("td", { class: "isl-prac__n", text: `${c}` }),
+            h("td", { class: "isl-prac__n", text: pct(c, w) }),
+            h("td", {}, h("span", { class: "ss-badge", text: levelOf(last.lv).label })),
+            h("td", { text: lessonText(last.pack) }),
+            h("td", { text: when(last.created_at) }));
+        })))),
+        h("p", { class: "isl-hint", text: "학생 이름을 누르면 판마다 기록을 봐요." }));
+    }
+    function detail(g) {
+      const modal = openModal({ title: `${who(g.student)} · 연습 기록`, wide: true,
+        body: h("div", { class: "ss-table-wrap" }, h("table", { class: "ss-table isl-prac__table" },
+          h("thead", {}, h("tr", {}, ...["언제", "난이도", "범위", "정답", "틀림", "점수", "결과"].map((t) => h("th", { scope: "col", text: t })))),
+          h("tbody", {}, g.list.map((r) => h("tr", {},
+            h("td", { text: when(r.created_at) }), h("td", { text: levelOf(r.lv).label }), h("td", { text: packLabel(r.pack) }),
+            h("td", { class: "isl-prac__n", text: `${r.correct}` }), h("td", { class: "isl-prac__n", text: `${r.wrong}` }),
+            h("td", { class: "isl-prac__n", text: `${r.score} : ${r.bot}` }), h("td", { text: r.won ? "이김" : r.score === r.bot ? "비김" : "짐" })))))),
+        foot: [h("button", { class: "ss-btn", type: "button", text: "닫기", onclick: () => modal.close() })] });
+    }
+    async function load() { runs = await api.loadRuns(match.id); draw(); }
+    async function closeRoom() {
+      if (!(await ask({ title: "연습 방을 닫을까요?", text: "닫으면 학생이 더 연습할 수 없어요. 지금까지 결과는 남아요.", ok: "닫기" }))) return;
+      try { poll?.stop(); await api.endMatch(match.id); await reload(); }
+      catch (e) { fill(err, errorBox(e.message || friendly(e))); }
+    }
+    if (open) poll = startPolling(load, 5000, { onError: (e) => { if (!runs.length) fill(list, errorBox(e.message || "불러오지 못했어요.", () => poll.now())); } });
+    else load().catch((e) => fill(list, errorBox(e.message || "불러오지 못했어요.", () => practiceRoom())));
   }
 
   // ── 끝 ──

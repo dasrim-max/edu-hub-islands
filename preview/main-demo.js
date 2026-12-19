@@ -21,7 +21,10 @@ if (q.get("as") === "student") {
   const n = Math.max(1, Math.min(12, Number(q.get("me")) || 1));
   const s = demo.STUDENTS[n - 1];
   const me = { ...s, label: `${s.number}번 · ${s.nickname}` };
-  mountStudent({ root, api: demo.createStudentApi({ studentId: s.id, matchId: q.get("c") }), me, onTitle: setTitle });
+  me.call = async (_fn, body) => demo.practiceCall(s.id, body);
+  const { mountPractice } = await import("../site/js/practice.js");
+  mountStudent({ root, api: demo.createStudentApi({ studentId: s.id, matchId: q.get("c") }), me, onTitle: setTitle,
+    onPractice: () => mountPractice({ root, me, matchId: q.get("c"), onTitle: setTitle }) });
 } else {
   const { mountAppBadge } = await import("/shared/appbadge.js");
   barHost.replaceChildren();

@@ -16,7 +16,12 @@ import { renderQuestion, mountAnswer } from "/shared/quiz-answer.js";
 const POLL_MS = 2000;
 const labelFor = (s, me) => (typeof hubUtil.labelFor === "function" && s ? hubUtil.labelFor(s, me) : "");
 
-export function mountStudent({ root, api, me, onTitle = () => {} }) {
+/**
+ * pollMs     다시 읽는 간격(개인 연습은 이 기기 안에서 돌아 1초)
+ * onPractice 서버가 "개인 연습 방"이라고 하면(mode practice) 연습 화면으로 넘겨요
+ * endActions 개인 연습 끝 화면 아래에 붙일 것(결과 남기기·다시 하기) — (상태) => 요소
+ */
+export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_MS, onPractice = null, endActions = null }) {
   root.classList.add("isl-stu", "isl-art");
   root.replaceChildren(loadingBox("바다로 나가는 중이에요"));
 
@@ -66,10 +71,12 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
   const tn = (t) => (last?.labels?.[t] ? String(last.labels[t]).slice(0, 40) : teamName(last?.names, t));   // "햇살 모둠" · 반별 경기는 "4학년 2반"
   const myTeam = () => last?.me?.team ?? 0;
   const st = () => (last?.tiles ? tilesFromView(last.tiles, myTeam(), Date.now()) : []);
-  const teamText = () => (last?.mode === "solo" ? "★ 나" : tn(myTeam()));
+  const solo = () => last?.mode === "solo" || last?.mode === "practice";   // 개인 경기·개인 연습(컴퓨터와 겨루기)
+  const teamText = () => (solo() ? "★ 나" : tn(myTeam()));
 
   function apply(s) {
     note.hidden = true;
+    if (s.mode === "practice" && s.status === "open") { poll?.stop(); onPractice?.(s); return; }   // 개인 연습 방: 연습 화면이 맡아요
     last = s;
     if (s.map) map = s.map;
     if (typeof s.now === "number") offset = s.now - Date.now();
@@ -103,7 +110,14 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     }
     const mine = (s.ranking || []).find((r) => r.team === myTeam());
     const scoreText = mine ? `${mine.rank}위 · ${mine.score}점` : "";
-    if (scoreEl.dataset.text !== scoreText) { scoreEl.dataset.text = scoreText; fill(scoreEl, ...(mine ? [stat("trophy", `${mine.rank}위`), stat("coin", `${mine.score}점`)] : [])); }
+    const rival = s.mode === "practice" ? (s.ranking || []).find((r) => r.team !== myTeam()) : null;
+    const barText = rival ? `${scoreText}|${rival.score}` : scoreText;
+    if (scoreEl.dataset.text !== barText) {
+      scoreEl.dataset.text = barText;
+      if (rival) fill(scoreEl, stat("coin", `${mine?.score ?? 0}점`), h("span", { class: "isl-stu__vs", text: "vs" }),
+        h("span", { class: `isl-stu__dot ${teamClass(rival.team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(rival.team)} ${rival.score}점` }));
+      else fill(scoreEl, ...(mine ? [stat("trophy", `${mine.rank}위`), stat("coin", `${mine.score}점`)] : []));
+    }
     if (s.question) renderQuestion(qEl, s.question); else qEl.replaceChildren();   // 분수 [3/4] 는 쌓은 분수로
     qEl.classList.toggle("is-long", plainText(s.question ? (s.question.s || questionText(s.question)) : "").length > 18);
     showAnswerBox(s.question);
@@ -243,11 +257,13 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     if (!first) return;
     poll?.stop();
     if (s.joined === false || !s.ranking) {
-      fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: "경기가 끝났어요" }),
-        h("p", { class: "isl-stu__tip", text: "다음 경기를 기다려요." })));
+      const pr = s.mode === "practice";   // 선생님이 닫은 개인 연습 방
+      fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: pr ? "연습 방이 닫혔어요" : "경기가 끝났어요" }),
+        h("p", { class: "isl-stu__tip", text: pr ? "선생님이 새 연습 방을 열면 다시 할 수 있어요." : "다음 경기를 기다려요." })));
       return;
     }
     const mine = s.ranking.find((r) => r.team === myTeam());
+    if (s.mode === "practice") return practiceEnd(s, mine);
     const name = (r) => (s.mode === "solo" ? (r.team === myTeam() ? "★ 나" : labelFor(r.student, me) || "이름 없음") : `${tn(r.team)}${r.team === myTeam() ? " (우리)" : ""}`);
     const top = s.ranking.slice(0, 10);
     const list = h("ol", { class: "isl-stu__rank" }, top.map((r) => h("li", { class: `isl-stu__row${r.team === myTeam() ? " is-me" : ""}` },
@@ -264,6 +280,23 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     } else fill(root, result);
   }
 
+  /** 개인 연습 끝: 이김·짐 + 점수 + (연습 화면이 붙이는) 결과 남기기·다시 하기 */
+  function practiceEnd(s, mine) {
+    const rival = s.ranking.find((r) => r.team !== myTeam());
+    const my = mine?.score ?? 0, bot = rival?.score ?? 0;
+    const result = h("section", { class: "isl-stu__panel isl-stu__panel--end" },
+      h("p", { class: "isl-stu__big", text: my > bot ? "이겼어요!" : my === bot ? "비겼어요" : "아쉽게 졌어요" }),
+      h("p", { class: "isl-stu__target", text: `나 ${my}점 : ${tn(rival?.team ?? 1)} ${bot}점` }),
+      h("p", { class: "isl-stu__tip", text: `맞힌 문제 ${s.me?.correct ?? 0}개 · 틀린 문제 ${s.me?.wrong ?? 0}개` }),
+      endActions?.(s) ?? null);
+    if (map && s.tiles) {
+      timeEl.textContent = "0:00";
+      fill(root, h("div", { class: "isl-stu__game" }, bar, h("div", { class: "isl-stu__main" }, mapHost, result)));   // 위 줄(나 vs 컴퓨터 점수)은 그대로
+      picked = -1;
+      board.draw({ map, st: st(), team: myTeam(), picked: -1, now: Date.now(), teams: s.homes?.length ?? map.homes.length, nameOf: (t) => tn(t) });
+    } else fill(root, result);
+  }
+
   // ── 몇 초마다 다시 읽기 ──
   let poll = null;
   async function load() {
@@ -271,7 +304,7 @@ export function mountStudent({ root, api, me, onTitle = () => {} }) {
     const s = await api.state();
     apply(s);
   }
-  poll = startPolling(load, POLL_MS, {
+  poll = startPolling(load, pollMs, {
     onError: (e) => {
       if (!last) fill(root, errorBox(e.message || "불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.", () => poll.now()));
       else note.hidden = false;

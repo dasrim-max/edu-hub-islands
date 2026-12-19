@@ -3,7 +3,7 @@
 import { friendly } from "./common.js";
 
 const STUDENT = "student:students(id, grade, class_no, number, nickname)";
-const M_COLS = "id, teacher_id, code, mode, groups, names, pack, minutes, status, assign, created_at, started_at, ends_at, ended_at";
+const M_COLS = "id, teacher_id, code, mode, groups, names, pack, minutes, status, assign, created_at, started_at, ends_at, ended_at, practice";
 
 /** DB 칸 줄 → 규칙(rules.js)의 칸 상태 */
 export function tilesFromRows(rows, n) {
@@ -33,14 +33,22 @@ export function createTeacherApi(hub) {
     async getMatch(id) {
       return take(await sb.from("islands_matches").select(`${M_COLS}, map`).eq("id", id).maybeSingle());
     },
-    async createMatch({ mode, groups, pack, minutes, names = [] }) {
-      return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: mode === "solo" || mode === "class" ? null : groups, names: mode === "solo" || mode === "class" ? [] : names, pack, minutes }).select(M_COLS).single());
+    /** practice = 개인 연습 방 설정 { lv: 0|1|2, free: 학생이 난이도·범위 바꾸기 } (mode practice 만) */
+    async createMatch({ mode, groups, pack, minutes, names = [], practice = null }) {
+      const noGroups = mode === "solo" || mode === "class" || mode === "practice";
+      return take(await sb.from("islands_matches").insert({ teacher_id: hub.user.id, mode, groups: noGroups ? null : groups, names: noGroups ? [] : names, pack, minutes,
+        ...(mode === "practice" ? { practice: { lv: [0, 1, 2].includes(practice?.lv) ? practice.lv : 1, free: practice?.free !== false } } : {}) }).select(M_COLS).single());
     },
     async deleteMatch(id) { take(await sb.from("islands_matches").delete().eq("id", id)); },
-    /** 경기 끝내기: 시작 전(대기) 경기는 지도·기록이 없어 지우고, 진행 중 경기만 끝남으로 바꾼다(DB 제약: 끝난 경기는 지도·시작 시간이 있어야 함) */
+    /** 경기 끝내기: 시작 전(대기) 경기는 지도·기록이 없어 지우고, 진행 중 경기만 끝남으로 바꾼다(DB 제약: 끝난 경기는 지도·시작 시간이 있어야 함).
+     *  개인 연습 방은 대기로 열려 있다가 닫으면 끝남(학생 결과는 남겨요) */
     async endMatch(id) {
-      take(await sb.from("islands_matches").delete().eq("id", id).eq("status", "lobby"));
-      take(await sb.from("islands_matches").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", id).eq("status", "running"));
+      take(await sb.from("islands_matches").delete().eq("id", id).eq("status", "lobby").neq("mode", "practice"));
+      take(await sb.from("islands_matches").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", id).or("status.eq.running,mode.eq.practice").neq("status", "ended"));
+    },
+    /** 개인 연습 결과(판마다, 새것부터) */
+    async loadRuns(id) {
+      return take(await sb.from("islands_practice_runs").select(`id, student_id, pack, lv, secs, correct, wrong, score, bot, won, created_at, ${STUDENT}`).eq("match_id", id).order("created_at", { ascending: false }).limit(1000)) ?? [];
     },
     /** 경기 시작: 화면이 만든 판(rules.generateMap)을 넘기면 DB 함수가 칸·팀을 만들고 시계를 건다 */
     async start(id, map) { return take(await sb.rpc("islands_start", { p_match: id, p_map: map })); },
