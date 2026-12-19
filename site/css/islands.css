@@ -772,3 +772,7 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 .isl-grp-pick__b.is-mine em { opacity: 1; color: var(--as-acc, var(--ap-accent)); }
 .isl-grp-pick__b:disabled { cursor: default; opacity: .45; }
 @media (max-width: 720px) { .isl-grp-pick__list { grid-template-columns: 1fr; } }
+
+/* 게임 방법 영상(교사 대기 화면·체험판 설정의 [게임 방법] 창) */
+.isl-howto { display: grid; gap: 8px; }
+.isl-howto__video { display: block; width: 100%; max-height: 70vh; aspect-ratio: 16 / 9; background: var(--as-ink, var(--ap-text)); border-radius: var(--as-rad, 12px); }

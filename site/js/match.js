@@ -5,6 +5,7 @@ import { packLabel } from "/shared/quiz.js";
 import { fairMap, scores, ranking, MAX_TEAMS, placeBoxes, boxesLeft, practiceProgress, starsOf } from "./rules.js";
 import { pirateImg, stageText } from "./pirates.js";
 import { createBoard, teamClass, seenByAny } from "./board.js";
+import { howtoButton } from "./howto.js";
 import { tilesFromRows } from "./api-teacher.js";
 import { startPolling } from "/shared/poll.js";
 import { ask, openModal, emptyBox, errorBox, loadingBox } from "/shared/dialog.js";
@@ -51,7 +52,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const err = h("div", { class: "isl-formerr" });
     let players = [];
     fill(root,
-      h("header", { class: "isl-head" }, headTools(inviteBtn(), startBtn),
+      h("header", { class: "isl-head" }, headTools(howtoButton(), inviteBtn(), startBtn),
         h("h1", { class: "isl-title", text: "학생을 기다리는 중이에요" }),
         h("p", { class: "isl-desc", text: `${summary()}. 학생 초대를 눌러 QR·참여 코드를 보여 주고, 모두 들어오면 경기 시작을 눌러요.` })),
       err,
@@ -109,7 +110,7 @@ export async function mountMatch({ root, api, matchId, nameOf = null, onBack, on
     const err = h("div", { class: "isl-formerr" });
     const box = h("div", { class: "isl-lobby", "aria-live": "polite" }, loadingBox("들어온 반을 불러오는 중이에요"));
     fill(root,
-      h("header", { class: "isl-head" }, headTools(inviteBtn(), leaveBtn, startBtn),
+      h("header", { class: "isl-head" }, headTools(howtoButton(), inviteBtn(), leaveBtn, startBtn),
         h("h1", { class: "isl-title", text: host ? "다른 반을 기다리는 중이에요" : "반별 경기에 들어왔어요" }),
         h("p", { class: "isl-desc", text: `${summary()}. ${host ? "학년 코드를 같은 학교 선생님께 알려 주세요. 반이 모두 들어오면 경기 시작을 눌러요." : "연 선생님이 경기 시작을 누르면 함께 시작해요. 학생 초대를 눌러 우리 반 학생을 먼저 들어오게 해요."}` })),
       h("section", { class: "isl-box isl-classcode" },
