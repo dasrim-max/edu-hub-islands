@@ -98,7 +98,9 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     const who = s.mode === "solo" ? `${me.label || "나"} 학생으로 들어왔어요` : s.mode === "class" ? `우리 반 ${tn(s.me?.team ?? 0)} 팀이에요. 다른 반과 겨뤄요` : `우리 모둠은 ${tn(s.me?.team ?? 0)}이에요`;
     fill(root, h("section", { class: "isl-stu__wait" },
       h("p", { class: "isl-stu__big", text: "곧 바다가 열려요" }),
-      h("p", { class: "isl-stu__team" }, s.mode === "solo" ? null : h("span", { class: `isl-stu__dot ${teamClass(s.me?.team ?? 0)}`, "aria-hidden": "true" }), h("span", { text: who }))), note);
+      h("p", { class: "isl-stu__team" }, s.mode === "solo" ? null : h("span", { class: `isl-stu__dot ${teamClass(s.me?.team ?? 0)}`, "aria-hidden": "true" }), h("span", { text: who })),
+      h("p", { class: "isl-stu__tip", text: "선생님이 시작하면 지도와 문제가 나와요. 점선 칸을 눌러 갈 곳을 고르고 문제를 풀어요." }),
+      h("p", { class: "isl-stu__tip", text: `지금 ${s.players ?? 0}명이 들어왔어요` })), note);
   }
 
   function showGame(s) {
@@ -137,7 +139,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     const key = JSON.stringify([list.map((x) => [x.id, bag[x.id] || 0, on[x.id] ? 1 : 0]), busy]);
     if (bagEl.dataset.key === key) return;
     bagEl.dataset.key = key;
-    if (!list.length) { fill(bagEl); return; }
+    if (!list.length) { fill(bagEl, h("span", { class: "isl-stu__baghint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
     fill(bagEl, ...list.map((x) => h("button", {
       class: `isl-stu__item${on[x.id] ? " is-on" : ""}`, "data-item": x.id, type: "button", title: x.tip,
       text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 준비됨`) : `${x.name} ${bag[x.id]}`,
@@ -181,8 +183,8 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     box?.setDisabled(busy || !can || !last?.question || wait > 0);   // 칸을 고르기 전·오답 쉬기 중에는 답을 못 넣어요
     if (aiming) { targetTitle.textContent = "망원경: 보고 싶은 먼 곳을 눌러요"; targetTip.textContent = "누른 곳과 그 둘레의 안개가 걷혀요"; meter.hidden = true; return; }
     if (!act) {
-      targetTitle.textContent = "";
-      targetTip.textContent = "";
+      targetTitle.textContent = "지도에서 갈 곳을 눌러요";
+      targetTip.textContent = "점선 칸이 지금 도전할 수 있는 칸이에요";
       meter.hidden = true;
       return;
     }
@@ -267,7 +269,8 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     poll?.stop();
     if (s.joined === false || !s.ranking) {
       const pr = s.mode === "practice";   // 선생님이 닫은 해적 도전 방
-      fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: pr ? "해적 도전 방이 닫혔어요" : "경기가 끝났어요" })));
+      fill(root, h("section", { class: "isl-stu__wait" }, h("p", { class: "isl-stu__big", text: pr ? "해적 도전 방이 닫혔어요" : "경기가 끝났어요" }),
+        h("p", { class: "isl-stu__tip", text: pr ? "선생님이 새 해적 도전 방을 열면 다시 할 수 있어요." : "다음 경기를 기다려요." })));
       return;
     }
     const mine = s.ranking.find((r) => r.team === myTeam());

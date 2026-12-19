@@ -301,6 +301,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     fill(side,
       last,
       h("p", { class: "isl-turn__big" }, h("span", { class: `isl-stu__dot ${teamClass(team)}`, "aria-hidden": "true" }), h("span", { text: `${tn(team)} 차례예요` })),
+      h("p", { class: "isl-stu__tip", text: `앞으로 나와 지도에서 갈 곳을 먼저 골라도 돼요. 시작을 누르면 ${Math.ceil(g.left / 1000)}초 동안 문제가 나와요.` }),
       h("button", { class: "ss-btn ss-btn--main isl-turn__go", type: "button", text: "시작", onclick: () => play() }),
       bagEl,   // 아이템은 시작 전에도 쓸 수 있어요(시계가 가지 않을 때 모둠이 의논해서)
       rankList(false));
@@ -445,7 +446,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
     const team = teamOf(g), bag = g.bag?.[team] || {};
     const armed = armedOf(g, team), on = { step: armed.step, double: armed.double, scope: aiming };
     const list = ITEMS.filter((x) => bag[x.id] > 0 || on[x.id]);
-    if (!list.length) { fill(bagEl); return; }
+    if (!list.length) { fill(bagEl, h("span", { class: "isl-hint", text: "바다의 유리병 편지에 항로를 그으면 아이템을 얻어요" })); return; }
     fill(bagEl, ...list.map((x) => h("button", {
       class: `ss-btn ss-btn--sm isl-turn__item${on[x.id] ? " is-on" : ""}`, "data-item": x.id, type: "button", title: x.tip,
       text: on[x.id] ? (x.id === "scope" ? "망원경 · 볼 곳을 눌러요" : `${x.name} · 준비됨`) : `${x.name} ${bag[x.id]}`,
@@ -468,7 +469,7 @@ export function mountTurn({ root, guest = false, onBack = null, onTitle = () => 
       ? Object.entries(g.st[picked].p).map(([k, v]) => [Number(k), v]).filter(([k, v]) => k !== team && v > 0).sort((a, b) => b[1] - a[1]) : [];
     rivalEl.textContent = rv.length ? `같이 노리는 모둠: ${rv.map(([t, n]) => `${tn(t).replace(/ 모둠$/, "")} ${n}`).join(" · ")}` : "";
     rivalEl.hidden = !rv.length;
-    if (!act) { targetTitle.textContent = ""; targetTip.textContent = ""; meter.hidden = true; return; }
+    if (!act) { targetTitle.textContent = "지도에서 갈 곳을 눌러요"; targetTip.textContent = "점선 칸이 지금 도전할 수 있는 칸이에요"; meter.hidden = true; return; }
     if (act.kind === "none") { targetTitle.textContent = tileName(g.map, picked); targetTip.textContent = act.why || ""; meter.hidden = true; return; }
     const txt = ACT_TEXT[act.kind];
     const where = act.kind === "fog" ? "" : act.kind === "route" ? (g.map.k[picked] === VORTEX ? "소용돌이 · " : "") : `${tileName(g.map, picked)} · `;

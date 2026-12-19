@@ -230,6 +230,7 @@ export function mountGroupJoin({ root, code, onTitle = () => {} }) {
     root.classList.remove("isl-art");
     fill(root, h("section", { class: "isl-grp-pick" },
       h("h1", { class: "isl-stu__big", text: mine >= 0 ? `${lobby.names[mine]}으로 들어왔어요` : "우리 모둠을 눌러요" }),
+      h("p", { class: "isl-stu__tip", text: mine >= 0 ? "선생님이 시작하면 지도와 문제가 나와요. 다른 모둠을 누르면 바꿀 수 있어요." : "이 태블릿 한 대로 모둠이 함께 풀어요." }),
       h("div", { class: "isl-grp-pick__list" }, lobby.names.map((nm, i) => {
         const other = lobby.taken[i] && lobby.taken[i] !== tab;
         return h("button", { class: `isl-grp-pick__b${i === mine ? " is-mine" : ""}`, type: "button", disabled: other,
