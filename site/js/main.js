@@ -10,7 +10,7 @@ import { initApp } from "/shared/app.js";
 import { pickContent } from "/shared/pick.js";
 import { APP_ENTRY_ID } from "/shared/config.js";
 import { isUuid } from "/shared/util.js";
-import { SLUG, APP_NAME, VERSION, FN, modeOf } from "./common.js";
+import { SLUG, APP_NAME, VERSION, FN, modeOf, TRIAL_GROUP } from "./common.js";
 import { createTeacherApi } from "./api-teacher.js";
 import { createStudentApi } from "./api-student.js";
 import { mountList } from "./list.js";
@@ -18,6 +18,8 @@ import { mountMatch } from "./match.js";
 import { mountStudent } from "./student.js";
 import { mountTurn } from "./turn.js";
 import { mountPractice } from "./practice.js";
+import { mountGroupJoin } from "./group.js";
+import { isGroupCode } from "./relay.js";
 import { registerSW } from "./install.js";
 
 const q = new URLSearchParams(location.search);
@@ -37,7 +39,9 @@ if (app.role === "guest") {
   // 체험판: 로그인 없이 기기 한 대로 모둠 차례 경기. 경기는 이 기기에만 저장해요.
   // ?link=코드 = 선생님 PC 의 QR 로 들어온 태블릿: 경기 상태를 그 PC 로 전달만 해요(relay.js, 서버에 저장 없음)
   document.getElementById("bar").remove();
-  mountTurn({ root, guest: true, onTitle: setTitle, link: q.get("link") });
+  // ?link=G… = 체험판 모둠 태블릿 경기의 모둠 태블릿(선생님 PC 가 판을 맡음, group.js)
+  if (TRIAL_GROUP && isGroupCode(q.get("link"))) mountGroupJoin({ root, code: q.get("link"), onTitle: setTitle });
+  else mountTurn({ root, guest: true, onTitle: setTitle, link: q.get("link") });
 } else if (app.role === "student") {
   const me = app.me;
   // 해적 도전(개인 연습) 방이면 서버가 처음 읽을 때 알려 줘요 → 해적 도전 화면

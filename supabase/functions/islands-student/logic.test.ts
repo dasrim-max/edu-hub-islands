@@ -422,3 +422,30 @@ test("해적 도전: 별과 열린 단계(차례로 깨기 · 한 단계만)", (
   const all = R.practiceProgress(Array.from({ length: 10 }, (_, i) => ({ lv: i, won: true, score: 5, bot: 1, correct: 5 })));
   assert.equal(all.open, 9, "10단계를 깨도 열린 단계는 10단계까지");
 });
+
+test("체험판 모둠 태블릿 경기: PC 판 → 태블릿 화면 상태, 일찍 끝내기", async () => {
+  const { createGroupGame, okSnap, teamState, GROUP_MAX } = await import("../../../site/js/group-core.js");
+  let t = 5_000_000;
+  const g = createGroupGame({ pack: { v: 2, kinds: ["add.le9"] }, names: ["햇살 모둠", "구름 모둠", "바람 모둠"], minutes: 99, rnd: R.rng(3), clock: () => t });
+  assert.equal(g.teams, 3); assert.equal(g.endAt - 5_000_000, 30 * 60_000, "한 판은 30분까지");
+  let snap = JSON.parse(JSON.stringify(g.snapshot()));   // 방송은 JSON 으로 오가요
+  assert.ok(okSnap(snap, g.map)); assert.equal(snap.status, "running"); assert.equal(snap.tm.length, 3);
+  assert.equal(snap.tm[0].q.a, undefined, "정답은 태블릿에 보내지 않아요");
+  const s0 = teamState(g.map, snap, 1, { withMap: true });
+  assert.equal(s0.mode, "random"); assert.equal(s0.me.team, 1); assert.equal(s0.me.label, "구름 모둠"); assert.ok(s0.map); assert.equal(s0.tiles.length, g.map.k.length);
+  // 모둠 1: 자기 항구 둘레 안개 칸에 틀린 답 → 결과가 판에 실려 와요(rid)
+  const view = R.teamView(g.map, g.st, 1);
+  const tile = g.st.findIndex((_: unknown, k: number) => R.actionFor(g.map, g.st, 1, k, t, view).kind === "fog");
+  g.answer(1, 7, snap.tm[1].q.n, "-1", tile);
+  snap = JSON.parse(JSON.stringify(g.snapshot()));
+  assert.equal(snap.tm[1].res.rid, 7); assert.equal(snap.tm[1].res.result.right, false); assert.equal(snap.tm[1].w, 1);
+  g.answer(1, 8, 999, "1", tile);
+  assert.equal(g.snapshot().tm[1].res.result.stale, true, "지난 문제 번호면 다시 풀게");
+  g.answer(9, 1, 1, "1", tile);   // 없는 모둠은 무시
+  assert.ok(!okSnap({ ...snap, st: snap.st.slice(1) }, g.map), "모양이 틀린 판은 버려요");
+  assert.ok(!okSnap({ ...snap, names: Array(GROUP_MAX + 1).fill("x"), tm: Array(GROUP_MAX + 1).fill({}) }, g.map));
+  t += 60_000;
+  g.end();
+  assert.equal(g.over, true); assert.equal(g.snapshot().status, "ended", "선생님이 끝내면 바로 끝");
+  assert.equal(g.snapshot().tm[0].q, null);
+});

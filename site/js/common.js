@@ -21,6 +21,8 @@ export const MODES = [
   { id: "class", label: "반별 경기", hint: "같은 학교 여러 반이 한 바다에서 동시에 겨뤄요. 학년 코드를 다른 반 선생님께 알려 주면 그 반이 들어와요. 반 인원에 맞춰 정답 수를 조절해요." },
   { id: "practice", label: "해적 도전", hint: "학생이 저마다 해적과 겨뤄 1단계 막내 선원부터 10단계 전설의 대선장까지 깨 나가요. 학생 초대 QR로 들어와요. 결과는 해적 도전 방 화면에 모여요." },
 ];
+/** 체험판 "모둠 태블릿 경기"(group.js) 켜기. 사용량이 많아지면 false 로 바꾸고 일괄반영해 닫아요(2026-12-19 선생님 결정) */
+export const TRIAL_GROUP = true;
 export const modeOf = (id) => MODES.find((m) => m.id === id) || MODES[0];
 export const MINUTES = [3, 5, 10, 15, 20];
 /** 선생님이 직접 넣는 경기 시간(분): 1~60 (DB islands_matches.minutes 도 같은 범위) */

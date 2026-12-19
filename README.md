@@ -29,7 +29,8 @@
 - **한 대로 차례 경기**(서버 없음): 전자칠판·TV 한 대로 모둠(2~6)이 돌아가며. 차례 시간(20·30·45·60·90초)·바퀴(3~8번)를 고르고,
   차례마다 문제 4개가 한꺼번에 보여 모둠원이 다음 문제를 미리 풀어요. 이 기기에만 저장(새로 고침해도 이어서 하기).
   - 로그인한 교사: 경기 목록의 "한 대로 차례 경기"(`?turn=1`)
-  - **체험판**: 쌤허브가 띄운 창이 아닌 주소(`/islands/`)는 로그인 없이 이 차례 경기만 열려요(`initApp({ guest: true })`). 설정·끝 화면에 쌤허브 가입 안내.
+  - **체험판**: 쌤허브가 띄운 창이 아닌 주소(`/islands/`)는 로그인 없이 열려요(`initApp({ guest: true })`). 설정 화면 맨 위 탭 [한 대로 차례 경기 | 모둠 태블릿 경기]. 설정·끝 화면에 쌤허브 가입 안내.
+  - **체험판 모둠 태블릿 경기(2026-12-19)**: 선생님 PC 가 판을 맡고 모둠마다 태블릿 한 대(1~6대, 6모둠까지)로 모든 모둠이 동시에. PC 에서 모둠 수·이름·지도 크기·경기 시간(5~30분)·문제 범위 → [태블릿 연결하기(QR)] → QR·연결 코드(G로 시작 8글자) → 태블릿이 찍고 우리 모둠 고르기 → 연결된 모둠만으로 [경기 시작] → 태블릿은 정식판 모둠경기와 같은 학생 화면, PC 는 지도·순위·남은 시간 → 끝(순위·가입 안내·같은 모둠으로 한 판 더). 실시간 방송(`relay.js`, 채널 `isl-grp-코드`)으로 전달만, 서버·DB 저장 없음, PC 창을 닫으면 끝. 판 규칙 `group-core.js`(rules.js 그대로), 화면 `group.js`. 끄는 스위치 `common.js` 의 `TRIAL_GROUP`.
   - **웹앱 설치(태블릿)**: `manifest.webmanifest`·`sw.js`·`js/install.js`. 태블릿 체험판 화면에 [📲 앱으로 설치](안드로이드·크롬) 또는 [홈 화면에 추가](아이패드 안내). 아이콘으로 열면 체험판(`?app=1`), [선생님 PC 연결]에 PC 화면의 참여 코드 8글자를 넣어 연결(QR 대신). `sw.js` 는 화면 파일만 저장(인터넷 먼저), 서버 요청·학생 정보는 저장하지 않아요. 아이콘 그림 원본 `img/icon.svg`(PNG 192·512·180).
 
 ## 포털에 요청할 것
@@ -94,7 +95,7 @@ site/                         사이트(포털이 /islands 로 합침)
   index.html  css/islands.css(화면 틀)  css/islands-art.css + img/art.svg(판 그림) + img/map/*.webp(지도 그림 파일)
   js/main.js(입구)  rules.js(판 규칙)  문제는 /shared/quiz.js(공통)  board.js(판 그리기)
   js/list.js(경기 목록·새 경기)  match.js(대기·진행·결과)  student.js(학생 화면)
-  js/turn-core.js(차례 경기 규칙)  turn.js(차례 경기 화면 · 체험판)
+  js/turn-core.js(차례 경기 규칙)  turn.js(차례 경기 화면 · 체험판)  group-core.js·group.js(체험판 모둠 태블릿 경기)
   js/practice-core.js(해적 도전 판·해적)  practice.js(학생 해적 도전 단계 고르기·끝 화면)  pirates.js(해적 10단계 이름·그림)
 supabase/migrations/          DB(표 islands_*, RLS, 시작·참가 함수)
 supabase/tests/               권한 시험(islands_rls_test.sql, 32개)
