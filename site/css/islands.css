@@ -542,6 +542,10 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 
 /* 분수·소수 답(공통 입력칸 mountAnswer, 2026-12-18): 태블릿 체험판 경기 패널을 두 칸으로 — 왼쪽 문제, 오른쪽 답 칸·숫자판. 스크롤 없이 화면 높이에 맞춤 */
 .isl-stu__anshost { min-width: 0; position: relative; }
+/* 보기 고르기(q.f = "choice"): 답 칸이 좁아(태블릿 오른쪽 칸 약 250~330px) 공통의 3칸·2칸 배치면 "반직선"처럼 낱말이 한 글자씩 꺾여요.
+   섬피스 답 칸에서는 보기를 한 줄에 하나씩 쌓고 낱말을 자르지 않아요(공통 모듈은 그대로, 포털에 요청할 것에 적음) */
+.isl-stu__anshost .ss-ans__choices { grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; }
+.isl-stu__anshost .ss-ans__choice { min-height: 60px; word-break: keep-all; overflow-wrap: break-word; }
 /* 오답 쉬기: 입력칸 위를 덮어 "3초 쉬고 다시 풀어요"(자리·크기는 그대로) */
 .isl-stu__anshost.is-wait::after { content: attr(data-wait); position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 12px;
   background: color-mix(in srgb, var(--as-card, var(--ap-surface)) 88%, transparent); color: var(--as-ink, var(--ap-text)); border-radius: var(--as-rad, 16px);
