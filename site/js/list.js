@@ -59,6 +59,8 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     h("label", { class: "isl-seg__b" }, h("input", { type: "radio", name: "isl-way", value: id, checked: id === groupWay,
       onchange: () => { groupWay = id; mode = id; sync(); } }), h("span", { text: label }))));
   const modeHint = h("p", { class: "isl-hint isl-home__hint" });
+  const hintsBox = h("div", { class: "isl-home__hints" }, modeHint);   // 설명이 없는 탭(해적 도전)은 이 줄과 아래 구분선을 숨겨요
+  const hintsSep = h("hr", { class: "isl-home__sep", "aria-hidden": "true" });
   const groupRow = h("fieldset", { class: "isl-field" }, h("legend", { text: "모둠 수 · 모둠 나누기" }), h("div", { class: "isl-home__grow" }, seg("모둠 수", [2, 3, 4, 5, 6, 7, 8], groups, (n) => `${n}`, (n) => { groups = n; }), wayBox));
   // 해적 도전: 도전 방식(차례로 깨기 / 한 단계만 + 단계 고르기) + 학생이 범위를 바꿀 수 있는지(모둠 줄과 같은 자리 — 탭을 바꿔도 패널 크기 그대로)
   const stageSel = h("select", { class: "ss-select isl-home__stage", "aria-label": "도전할 단계", disabled: climb, onchange: () => { lv = Number(stageSel.value); } },
@@ -75,12 +77,14 @@ export async function mountList({ root, api, onOpen, preset = null }) {
   const err = h("div", { class: "isl-formerr" });
   const okBtn = h("button", { class: "ss-btn ss-btn--main isl-home__make", type: "button", text: "경기 만들기", onclick: () => create() });
   const classHint = h("p", { class: "isl-hint", text: "반별 경기는 쌤허브에 소속 학교를 등록한 선생님만 열 수 있어요. 만든 뒤 학년 코드를 같은 학교 선생님께 알려 주세요." });
+  hintsBox.append(classHint);
   const picker = mountQuizPicker({ root: quizBox, grades: QUIZ_GRADES, oneGrade: true, value: pack, onChange: (p) => { pack = p; okBtn.disabled = !p; } });
   okBtn.disabled = !pack;
   function sync() {
     const pr = mode === "practice";
     groupRow.hidden = mode === "solo" || mode === "class" || pr; practiceRow.hidden = !pr;
     classHint.hidden = mode !== "class"; modeHint.textContent = modeOf(mode).hint;
+    hintsBox.hidden = hintsSep.hidden = !modeOf(mode).hint && classHint.hidden;
     quizLegend.textContent = pr ? "문제 범위(학생 기본값) · 학년·단원·차시" : "문제 범위 · 학년·단원·차시";
     timeLegend.textContent = pr ? "한 판 시간" : "경기 시간";
     okBtn.textContent = pr ? "해적 도전 방 만들기" : "경기 만들기";
@@ -93,8 +97,8 @@ export async function mountList({ root, api, onOpen, preset = null }) {
     modeBox,
     // 탭 아래 설정은 한 구역(패널)으로 묶어 보여요
     h("div", { class: "isl-form isl-home__panel" },
-      h("div", { class: "isl-home__hints" }, modeHint, classHint),
-      sep(), groupRow, practiceRow, sep(),
+      hintsBox,
+      hintsSep, groupRow, practiceRow, sep(),
       h("fieldset", { class: "isl-field isl-home__qfield" }, quizLegend, quizBox),
       sep(),
       // 경기 시간과 만들기 단추는 한 줄(태블릿 한 화면에 들어가게)

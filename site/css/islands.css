@@ -346,6 +346,7 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 /* 첫 화면 설정: 탭 아래를 한 구역으로 */
 .isl-home__panel { padding: 14px 16px 16px; border: 1px solid var(--ap-sep); border-radius: var(--as-rad, 18px); background: var(--as-card, var(--ap-card)); }
 .isl-home__panel .isl-home__hint { min-height: 0; margin: 0; }
+.isl-home__panel > .isl-home__hints[hidden], .isl-home__panel > .isl-home__sep[hidden] { display: none; }   /* 설명이 없는 탭(해적 도전) */
 .isl-home__done { grid-template-columns: minmax(0, 1fr); }
 /* 태블릿(가로 1100~1366, 세로 900 이하): 한 화면에 들어가게 촘촘히 */
 @media (max-height: 900px) and (min-width: 861px) {
