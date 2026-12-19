@@ -6,7 +6,7 @@ import { h, fill, stat, ACT_TEXT, clock, teamName } from "./common.js";
 import { tileName, SEA, VORTEX } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { tilesFromView } from "./api-student.js";
-import { ITEMS, ITEM_READY } from "./turn-core.js";
+import { ITEMS, ITEM_READY } from "./items.js";
 import { startPolling } from "/shared/poll.js";
 import { errorBox, loadingBox } from "/shared/dialog.js";
 import * as hubUtil from "/shared/util.js";
@@ -167,7 +167,7 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
   function redraw() {
     if (!map || !last?.tiles) return;
     const home = map.homes[myTeam()] ?? -1;
-    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), ship: shipAt >= 0 ? shipAt : home, labels: home >= 0 ? [{ team: myTeam(), text: solo() ? "★ 나" : `★ ${tn(myTeam())}`, me: true }] : [], boxes: last.boxes || [], extend: armed.step, teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)), mult: Number(last?.mult) > 0 ? Number(last.mult) : 1 });
+    const r = board.draw({ map, st: st(), team: myTeam(), picked, now: Date.now(), ship: shipAt >= 0 ? shipAt : home, shipTag: "★ 나", labels: home >= 0 ? [{ team: myTeam(), text: solo() ? (me?.nickname || me?.label ? `나 · ${me.nickname || me.label}` : "나") : tn(myTeam()), me: true }] : [], boxes: last.boxes || [], extend: armed.step, teams: last.homes?.length ?? map.homes.length, nameOf: (t) => (last?.mode === "solo" ? "다른 친구" : tn(t)), mult: Number(last?.mult) > 0 ? Number(last.mult) : 1 });
     actions = r.actions;
     showTarget();
   }

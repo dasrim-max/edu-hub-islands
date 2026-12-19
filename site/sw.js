@@ -12,7 +12,7 @@ const SHELL = [
     "prop-rock", "prop-bush", "prop-cloud", "prop-storm", "prop-wave", "prop-sparkle", "prop-fish", "prop-vortex", "prop-bottle", "prop-sign"]
     .map((f) => `/islands/img/map/${f}.webp`),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `/islands/img/pirates/${n}.webp`),
-  ...["main", "common", "turn", "turn-core", "watch", "codes", "board", "rules", "practice", "practice-core", "pirates", "group", "group-core"].map((f) => `/islands/js/${f}.js`),
+  ...["main", "common", "turn", "turn-core", "items", "watch", "codes", "board", "rules", "practice", "practice-core", "pirates", "group", "group-core"].map((f) => `/islands/js/${f}.js`),
   "/shared/ui/js/theme.js", "/shared/ui/js/ui.js",
   ...["tokens", "components", "fonts", "skin-apple", "app-styles", "app-window"].map((f) => `/shared/ui/css/${f}.css`),
   ...["app", "config", "dialog", "local", "pick", "ui", "util", "design", "poll", "teams", "relay", "install", "quota", "quiz", "quiz-kinds", "quiz-kinds-34", "quiz-kinds-56", "quiz-kinds-fd", "quiz-kinds-mc", "quiz-kinds-geo", "quiz-kinds-box", "quiz-kinds-word", "quiz-figure", "quiz-curriculum", "quiz-curriculum-2", "quiz-curriculum-mc", "quiz-picker", "quiz-answer"].map((f) => `/shared/${f}.js`),

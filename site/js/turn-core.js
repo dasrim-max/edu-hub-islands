@@ -25,14 +25,8 @@ export const mapCells = (cfg) => cellCount(mapRadius(cfg.groups, false, sizeOf(c
 export const QUEUE = 4;
 export { placeBoxes };   // 유리병 편지 자리는 정식판과 같은 규칙(rules.js)
 
-/** 아이템: 바다의 유리병 편지에 항로를 그으면 하나 얻어요(모둠 가방, 자기 차례에 써요) */
-export const ITEMS = [
-  { id: "scope", name: "망원경", tip: "멀리 있는 곳을 눌러 그 둘레 안개를 걷어요" },
-  { id: "step", name: "한 칸 더", tip: "한 번: 한 칸 더 먼 곳 하나를 차지해요" },
-  { id: "double", name: "정답 2배", tip: "한 번: 다음 정답 하나가 두 개로 쌓여요" },
-];
-/** 아이템을 눌렀을 때 문구(한 칸 더·정답 2배는 한 번 쓰면 꺼져요) */
-export const ITEM_READY = { scope: "망원경으로 둘레를 살펴봤어요!", step: "한 칸 더 먼 곳 하나를 차지할 수 있어요!", double: "다음 정답 하나가 두 개로 쌓여요!" };
+import { ITEMS, ITEM_READY } from "./items.js";   // 아이템 이름·문구(학생 화면도 같이 씀)
+export { ITEMS, ITEM_READY };
 const emptyBag = () => ({ scope: 0, step: 0, double: 0 });
 const newCur = () => ({ right: 0, wrong: 0, gained: 0 });
 const noArmed = () => ({ step: false, double: false });

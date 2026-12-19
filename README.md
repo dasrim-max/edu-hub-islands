@@ -94,7 +94,7 @@
 ```
 site/                         사이트(포털이 /islands 로 합침)
   index.html  css/islands.css(화면 틀)  css/islands-art.css + img/art.svg(판 그림) + img/map/*.webp(지도 그림 파일)
-  js/main.js(입구)  rules.js(판 규칙)  문제·채점 도우미는 /shared/quiz.js(공통)  board.js(판 그리기)  codes.js(연결 코드 규칙)
+  js/main.js(입구: 화면 파일은 그 화면을 열 때만 불러옴, 학생 화면은 웹앱 저장(sw) 안 함)  items.js(아이템 이름·문구)  rules.js(판 규칙)  문제·채점 도우미는 /shared/quiz.js(공통)  board.js(판 그리기)  codes.js(연결 코드 규칙)
   공통: /shared/poll.js(다시 읽기)  teams.js(모둠 이름)  relay.js(두 기기 연결)  install.js(웹앱 설치)  quota.js(사용량 한도)
   js/list.js(경기 목록·새 경기)  match.js(대기·진행·결과)  student.js(학생 화면)
   js/turn-core.js(차례 경기 규칙)  turn.js(차례 경기 화면 · 체험판)  group-core.js·group.js(체험판 모둠 태블릿 경기)
