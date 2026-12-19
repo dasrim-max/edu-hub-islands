@@ -347,6 +347,24 @@ export function practiceProgress(rows, { climb = true, lv = 0 } = {}) {
   return { runs: rows.length, wins, best, stars, top, open };
 }
 
-/** 오답 쉬기(아무 답이나 눌러 맞히지 못하게): 연달아 틀린 횟수 1번 2초, 2번 3초, 3번부터 4초. 맞히면 처음부터 */
-export const WRONG_WAIT = [2, 3, 4];
-export const wrongWait = (miss) => (miss > 0 ? WRONG_WAIT[Math.min(miss, WRONG_WAIT.length) - 1] : 0);
+/** 오답 쉬기 — "빨리 찍을수록 오래 쉬기"(아무 답이나 눌러 맞히지 못하게, 2026-12-19 운영 교사 결정)
+ *  기준 시간 = 이 학생이 이번 경기에서 맞힌 문제를 푼 평균 시간(아직 없으면 숫자 답 8초, 고르기 10초)
+ *  쉬는 시간 = 기준 시간 × 비율(숫자 0.5, 고르기 1.0) − 이번에 생각한 시간, 2~15초, 연달아 틀리면 1초씩 더(15초까지)
+ *  문제 jsonb 에 at(문제를 풀기 시작한 시각, 서버 시계 ms)·avg(평균 초)·miss(연달아 틀린 수)·hold(쉬기 끝 시각)를 실어 이어 가요 */
+export const WAIT_MIN = 2, WAIT_MAX = 15;
+const WAIT_BASE = { num: 8, choice: 10 }, WAIT_RATE = { num: 0.5, choice: 1 };
+const r1 = (v) => Math.round(v * 10) / 10;
+export function answerTiming(q, right, nowMs) {
+  const at = Number(q?.at) || 0;
+  const think = at ? Math.max(0, (nowMs - at) / 1000) : null;   // 옛 문제(at 없음)는 생각한 시간을 몰라요
+  let avg = Number(q?.avg) || 0;
+  if (right && think !== null && think >= 2 && think <= 120) avg = avg ? r1(avg * 0.7 + think * 0.3) : r1(think);   // 너무 빠른(찍어 맞힌)·너무 늦은 답은 평균에 넣지 않아요
+  const miss = right ? 0 : (Number(q?.miss) || 0) + 1;
+  let wait = 0;
+  if (!right) {
+    const kind = q?.f === "choice" ? "choice" : "num";
+    const base = avg ? Math.max(avg, 4) : WAIT_BASE[kind];
+    wait = Math.min(WAIT_MAX, Math.max(WAIT_MIN, Math.round(base * WAIT_RATE[kind] - (think ?? 0))) + miss - 1);
+  }
+  return { wait, think, next: { at: nowMs + wait * 1000, ...(avg ? { avg } : {}), ...(miss ? { miss, hold: nowMs + wait * 1000 } : {}) } };
+}

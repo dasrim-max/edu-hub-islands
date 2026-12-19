@@ -1,7 +1,7 @@
 // 가짜 서버(브라우저 저장소 localStorage): 교사 api-teacher.js·학생 api-student.js 와 같은 모양. 배포하지 않아요(site/ 밖).
 // 같은 브라우저에서 교사 화면 탭과 학생 화면 탭이 같은 데이터를 봐요. 규칙·문제는 실제와 같은 site/js/rules.js·쌤허브 공통 /shared/quiz.js 를 써요.
 // 서버 함수(supabase/functions/islands-student/index.ts)와 DB 함수(islands_start·islands_join)가 하는 일을 흉내 내요.
-import { practiceProgress, wrongWait } from "../site/js/rules.js";
+import { practiceProgress, answerTiming } from "../site/js/rules.js";
 import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, emptyTile, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach } from "../site/js/rules.js";
 import { answerText, isRight, makeQuestion, normPack, publicQuestion } from "/shared/quiz.js";
 
@@ -152,7 +152,7 @@ function stateFor(m, p, haveMap, extra = {}) {
     homes: teams.map((t) => t.home), ranking: list };
 }
 
-function ensureQ(m, p) { if (!timeUp(m) && m.status === "running" && !p.q) { p.q = makeQuestion(normPack(m.pack)); p.qn += 1; save(); } }
+function ensureQ(m, p) { if (!timeUp(m) && m.status === "running" && !p.q) { p.q = { ...makeQuestion(normPack(m.pack)), at: Date.now() }; p.qn += 1; save(); } }
 
 /** 학생 api(가짜). studentId 로 그 학생 흉내 */
 export function createStudentApi({ studentId, matchId }) {
@@ -182,9 +182,9 @@ export function createStudentApi({ studentId, matchId }) {
       if (qn !== p.qn) return done(stateFor(m, p, haveMap, { result: { stale: true } }));
       if (Date.now() < (p.q.hold || 0)) return done(stateFor(m, p, haveMap, { result: { wait: Math.ceil((p.q.hold - Date.now()) / 1000) } }));   // 서버와 같은 오답 쉬기
       const right = isRight(p.q, answer);
-      const miss = right ? 0 : (p.q.miss || 0) + 1, waitSecs = wrongWait(miss);
+      const timing = answerTiming(p.q, right, Date.now()), waitSecs = timing.wait;
       const result = { right, answer: right ? undefined : answerText(p.q), ...(waitSecs ? { wait: waitSecs } : {}) };
-      Object.assign(p, { q: { ...makeQuestion(normPack(m.pack)), ...(miss ? { miss, hold: Date.now() + waitSecs * 1000 } : {}) }, qn: p.qn + 1, correct: p.correct + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), streak: right ? p.streak + 1 : 0 });
+      Object.assign(p, { q: { ...makeQuestion(normPack(m.pack)), ...timing.next }, qn: p.qn + 1, correct: p.correct + (right ? 1 : 0), wrong: p.wrong + (right ? 0 : 1), streak: right ? p.streak + 1 : 0 });
       if (right && Number.isInteger(tile)) Object.assign(result, applyHit(m, p.team, tile));
       save();
       return done(stateFor(m, p, haveMap, { result }));

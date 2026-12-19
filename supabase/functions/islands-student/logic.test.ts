@@ -465,6 +465,26 @@ test("시작 항구: 개인전에 들어온 학생들의 항구는 판에 고르
   }
 });
 
-test("오답 쉬기: 연달아 틀리면 2초 → 3초 → 4초(그 뒤로 4초), 맞히면 쉬지 않는다", () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 9].map(R.wrongWait), [0, 2, 3, 4, 4, 4]);
+test("오답 쉬기: 빨리 찍을수록 오래 쉬고, 생각하다 틀리면 짧게 쉰다", () => {
+  const T = 1_000_000;
+  const q = (o: Record<string, unknown>) => ({ t: "7 + 8", a: 15, at: T, ...o });
+  const at = (s: number) => T + s * 1000;
+  // 기본값(평균 없음): 숫자 8초 × 0.5 = 4 − 생각 1초 = 3초
+  assert.equal(R.answerTiming(q({}), false, at(1)).wait, 3);
+  // 평균 20초 숫자 문제: 1초 만에 찍으면 9초, 10초 생각하다 틀리면 2초(최소)
+  assert.equal(R.answerTiming(q({ avg: 20 }), false, at(1)).wait, 9);
+  assert.equal(R.answerTiming(q({ avg: 20 }), false, at(10)).wait, 2);
+  // 고르기 문제를 1초 만에 찍으면 15초(최대)
+  assert.equal(R.answerTiming(q({ avg: 20, f: "choice" }), false, at(1)).wait, 15);
+  // 연달아 틀리면 1초씩 더, 15초까지
+  assert.equal(R.answerTiming(q({ avg: 20, miss: 2 }), false, at(1)).wait, 11);
+  assert.equal(R.answerTiming(q({ avg: 20, miss: 9 }), false, at(1)).wait, 15);
+  // 다음 문제: 쉬기 끝(hold)부터 생각 시간을 잼, 맞히면 miss·hold 없음, 평균은 이어 감
+  const w = R.answerTiming(q({ avg: 20 }), false, at(1));
+  assert.deepEqual(w.next, { at: at(1) + 9000, avg: 20, miss: 1, hold: at(1) + 9000 });
+  const ok = R.answerTiming(q({ avg: 20, miss: 3 }), true, at(10));
+  assert.deepEqual(ok, { wait: 0, think: 10, next: { at: at(10), avg: 17 } });
+  // 1초 만에 맞힌 것(찍어 맞힘)은 평균에 넣지 않음, at 없는 옛 문제도 깨지지 않음
+  assert.equal(R.answerTiming(q({ avg: 20 }), true, at(1)).next.avg, 20);
+  assert.equal(R.answerTiming({ t: "1 + 1", a: 2 }, false, T).wait, 4);
 });
