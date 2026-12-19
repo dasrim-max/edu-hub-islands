@@ -393,7 +393,12 @@ html[data-ss-appbadge] .isl-home__set, html[data-ss-appbadge] .isl-home__mid { p
 .isl-home__panel { padding: 14px 16px 16px; border: 1px solid var(--ap-sep); border-radius: var(--as-rad, 18px); background: var(--as-card, var(--ap-card)); }
 .isl-home__panel > .isl-home__hints[hidden], .isl-home__panel > .isl-home__sep[hidden] { display: none; }   /* 반별 경기가 아닌 탭 */
 /* 공통 문제 고르기의 아래 요약·"예:" 줄은 섬피스에서 숨겨요(설명 문구 없애기, 2026-12-19). "차시를 하나 이상 골라 주세요"·한 학년 알림은 그대로. 끄는 옵션은 포털에 요청 */
-.isl-app .ss-quiz__sum:not(.is-empty), .isl-app .ss-quiz__ex, .isl-app .ss-quiz__foot:not(:has(.is-empty, .ss-quiz__notice)) { display: none; }
+.isl-app .ss-quiz__sum:not(.is-empty), .isl-app .ss-quiz__ex, .isl-app .ss-quiz__foot:not(:has(.is-empty, .ss-quiz__notice)),
+.ss-modal .ss-quiz__sum:not(.is-empty), .ss-modal .ss-quiz__ex, .ss-modal .ss-quiz__foot:not(:has(.is-empty, .ss-quiz__notice)) { display: none; }   /* 체험판 문제 범위 고르기 창도 */
+/* 휴대폰: 첫 화면 탭 4개가 한 줄 글자로(해적 도전이 두 줄로 꺾이지 않게) */
+@media (max-width: 480px) { .isl-home__set .isl-home__tabs .isl-seg__b span { font-size: 16px; padding: 0 4px; white-space: nowrap; } }
+/* 휴대폰: 학년 단추 6개를 3칸 × 2줄로 꽉 차게(운영 교사 요청, 체험판의 문제 범위 고르기 창 포함) */
+@media (max-width: 860px) { .ss-quiz__grades[aria-label="학년"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ss-quiz__grades[aria-label="학년"] > .ss-quiz__grade { min-height: 48px; padding: 0 8px; justify-content: center; } }
 .isl-home__done { grid-template-columns: minmax(0, 1fr); }
 /* 태블릿(가로 1100~1366, 세로 900 이하): 한 화면에 들어가게 촘촘히 */
 @media (max-height: 900px) and (min-width: 861px) {
