@@ -132,6 +132,13 @@ span.isl-dot, .isl-stu__dot { display: inline-block; flex: none; width: 16px; he
   background: var(--as-card, var(--ap-card)); color: var(--as-ink, var(--ap-text)); box-shadow: var(--as-sh, var(--ap-shadow)); }
 .isl-stu__wait { align-self: center; justify-self: center; display: grid; gap: 14px; text-align: center; max-width: 560px; margin: 24px; padding: 28px;
   background: var(--as-card, var(--ap-card)); color: var(--as-ink, var(--ap-text)); border-radius: var(--as-rad, 16px); box-shadow: var(--as-sh, var(--ap-shadow)); }
+/* 학생 대기 카드: 오른쪽 아래에 해적 도전 그림(꾸밈, 카드 밖으로 살짝 나오게, 천천히 흔들림 — 동작 줄이기면 멈춤) */
+.isl-stu__wait--lobby { position: relative; padding: 28px 96px 40px; }
+.isl-stu__waitpirate { position: absolute; right: -44px; bottom: -36px; width: 140px; height: 140px; pointer-events: none;
+  animation: isl-bob 3s ease-in-out infinite; }
+@keyframes isl-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .isl-stu__waitpirate { animation: none; } }
+@media (max-width: 600px) { .isl-stu__wait--lobby { padding: 24px 24px 96px; } .isl-stu__waitpirate { right: -12px; bottom: -24px; width: 110px; height: 110px; } }
 .isl-stu__big { font: 800 32px/1.25 var(--as-fh, var(--ss-font-display)); }
 .isl-stu__team { font-size: 24px; font-weight: 800; display: inline-flex; gap: 10px; align-items: center; justify-content: center; }
 .isl-stu__rank { display: grid; gap: 8px; }

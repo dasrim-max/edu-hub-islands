@@ -7,6 +7,7 @@ import { tileName, SEA, VORTEX } from "./rules.js";
 import { createBoard, teamClass } from "./board.js";
 import { tilesFromView } from "./api-student.js";
 import { ITEMS, ITEM_READY } from "./items.js";
+import { pirateImg } from "./pirates.js";
 import { startPolling } from "/shared/poll.js";
 import { errorBox, loadingBox } from "/shared/dialog.js";
 import * as hubUtil from "/shared/util.js";
@@ -92,11 +93,14 @@ export function mountStudent({ root, api, me, onTitle = () => {}, pollMs = POLL_
     }
   }
 
+  // 대기 화면 해적 그림: 학생 id 로 정해 두어 2초마다 다시 그려도 같은 그림
+  const waitPirate = [...String(me?.id ?? "")].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 10;
   function showLobby(s) {
     screen = "lobby";
     onTitle("기다리는 중");
     const who = s.mode === "solo" ? `${me.label || "나"} 학생으로 들어왔어요` : s.mode === "class" ? `우리 반 ${tn(s.me?.team ?? 0)} 팀이에요. 다른 반과 겨뤄요` : `우리 모둠은 ${tn(s.me?.team ?? 0)}이에요`;
-    fill(root, h("section", { class: "isl-stu__wait" },
+    fill(root, h("section", { class: "isl-stu__wait isl-stu__wait--lobby" },
+      pirateImg(waitPirate, "isl-stu__waitpirate"),   // 꾸밈: 해적 도전 그림 하나(학생마다 정해진 그림, 다시 그려도 바뀌지 않게)
       h("p", { class: "isl-stu__big", text: "곧 바다가 열려요" }),
       h("p", { class: "isl-stu__team" }, s.mode === "solo" ? null : h("span", { class: `isl-stu__dot ${teamClass(s.me?.team ?? 0)}`, "aria-hidden": "true" }), h("span", { text: who })),
       h("p", { class: "isl-stu__tip", text: "선생님이 시작하면 지도와 문제가 나와요. 점선 칸을 눌러 갈 곳을 고르고 문제를 풀어요." }),
