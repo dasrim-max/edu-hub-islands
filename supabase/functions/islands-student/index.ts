@@ -16,6 +16,7 @@
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
 import { ITEM_HOLD_SECS, ITEM_IDS, actionFor, boxesLeft, classMult, hit, placeBoxes, ranking, scopeCells, scores, teamView, widenReach, PIRATE_STAGES, practiceProgress, answerTiming } from "./rules.js";
+import { appSettings } from "../_shared/app-settings-db.ts";   // 관리자 화면 "앱 설정"(apps.settings, 범위·기본값은 포털이 맞춰 줌)
 import { answerText, cleanAnswer, isRight, makeQuestion, normPack, publicQuestion } from "../_shared/quiz.js";   // 쌤허브 공통 문제 만들기(배포 때 포털 _shared 를 받아 옴)
 import { APP_ENTRY_ID, SLUG, isUuid, tileArg, tilesFromRows, tileToRow, viewFor, type TileRow } from "./logic.ts";
 
@@ -251,7 +252,8 @@ Deno.serve(async (req: Request) => {
   const hold = Number(player.q.hold) || 0;   // 오답 쉬기: 이 시각 전에는 답을 받지 않아요(문제 jsonb 안에 둠, 표 바꾸지 않음)
   if (now() < hold) return json(req, await state({ result: { wait: Math.ceil((hold - now()) / 1000) } }));
   const right = isRight(player.q, cleanAnswer(b.answer));   // 정수·소수 글자, 분수 { w, n, d }, 두 칸 [앞, 뒤]
-  const timing = answerTiming(player.q, right, now());   // 빨리 찍을수록 오래 쉬기(rules.js)
+  const cfg = right ? undefined : await appSettings(admin, "islands");   // 운영 교사가 관리자 화면에서 정한 오답 쉬기 값(틀렸을 때만 읽음, 60초 기억)
+  const timing = answerTiming(player.q, right, now(), cfg);   // 빨리 찍을수록 오래 쉬기(rules.js)
   const waitSecs = timing.wait;
   const next = { ...makeQuestion(normPack(match.pack)), ...timing.next };
   const upd = {

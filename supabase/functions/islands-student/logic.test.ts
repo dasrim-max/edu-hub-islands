@@ -487,4 +487,8 @@ test("오답 쉬기: 빨리 찍을수록 오래 쉬고, 생각하다 틀리면 �
   // 1초 만에 맞힌 것(찍어 맞힘)은 평균에 넣지 않음, at 없는 옛 문제도 깨지지 않음
   assert.equal(R.answerTiming(q({ avg: 20 }), true, at(1)).next.avg, 20);
   assert.equal(R.answerTiming({ t: "1 + 1", a: 2 }, false, T).wait, 4);
+  // 관리자 화면 값: 숫자 비율 1.0·최대 20초 → 평균 20초 문제를 1초 만에 찍으면 19초
+  assert.equal(R.answerTiming(q({ avg: 20 }), false, at(1), { ...R.WAIT_DEFAULTS, wrong_rate_num: 1, wrong_max: 20 }).wait, 19);
+  // 비율 0 이면 늘 최소 2초, 포털 기본값과 같은 키·값
+  assert.equal(R.answerTiming(q({ avg: 20 }), false, at(1), { ...R.WAIT_DEFAULTS, wrong_rate_num: 0 }).wait, 2);
 });

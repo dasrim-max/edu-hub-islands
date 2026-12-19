@@ -351,10 +351,13 @@ export function practiceProgress(rows, { climb = true, lv = 0 } = {}) {
  *  기준 시간 = 이 학생이 이번 경기에서 맞힌 문제를 푼 평균 시간(아직 없으면 숫자 답 8초, 고르기 10초)
  *  쉬는 시간 = 기준 시간 × 비율(숫자 0.5, 고르기 1.0) − 이번에 생각한 시간, 2~15초, 연달아 틀리면 1초씩 더(15초까지)
  *  문제 jsonb 에 at(문제를 풀기 시작한 시각, 서버 시계 ms)·avg(평균 초)·miss(연달아 틀린 수)·hold(쉬기 끝 시각)를 실어 이어 가요 */
-export const WAIT_MIN = 2, WAIT_MAX = 15;
-const WAIT_BASE = { num: 8, choice: 10 }, WAIT_RATE = { num: 0.5, choice: 1 };
+export const WAIT_MIN = 2;
+/** 기본값. 운영 교사가 관리자 화면 "앱 설정"에서 바꾼 값(서버 appSettings(admin, "islands"))이 있으면 그것을 씀 */
+export const WAIT_DEFAULTS = { wrong_base_num: 8, wrong_base_choice: 10, wrong_rate_num: 0.5, wrong_rate_choice: 1, wrong_max: 15 };
 const r1 = (v) => Math.round(v * 10) / 10;
-export function answerTiming(q, right, nowMs) {
+/** @param {Record<string, number>} [cfg] 관리자 화면 값(빠진 키는 기본값) */
+export function answerTiming(q, right, nowMs, cfg = WAIT_DEFAULTS) {
+  const c = { ...WAIT_DEFAULTS, ...cfg };
   const at = Number(q?.at) || 0;
   const think = at ? Math.max(0, (nowMs - at) / 1000) : null;   // 옛 문제(at 없음)는 생각한 시간을 몰라요
   let avg = Number(q?.avg) || 0;
@@ -363,8 +366,9 @@ export function answerTiming(q, right, nowMs) {
   let wait = 0;
   if (!right) {
     const kind = q?.f === "choice" ? "choice" : "num";
-    const base = avg ? Math.max(avg, 4) : WAIT_BASE[kind];
-    wait = Math.min(WAIT_MAX, Math.max(WAIT_MIN, Math.round(base * WAIT_RATE[kind] - (think ?? 0))) + miss - 1);
+    const base = avg ? Math.max(avg, 4) : c[`wrong_base_${kind}`];
+    const max = Math.max(WAIT_MIN, c.wrong_max);
+    wait = Math.min(max, Math.max(WAIT_MIN, Math.round(base * c[`wrong_rate_${kind}`] - (think ?? 0))) + miss - 1);
   }
   return { wait, think, next: { at: nowMs + wait * 1000, ...(avg ? { avg } : {}), ...(miss ? { miss, hold: nowMs + wait * 1000 } : {}) } };
 }
